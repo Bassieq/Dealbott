@@ -1,0 +1,14 @@
+LICENSE
+README.md
+pyproject.toml
+src/dealbot/__init__.py
+src/dealbot/app.py
+src/dealbot/config.py
+src/dealbot/database.py
+src/dealbot/logging_config.py
+src/dealbot.egg-info/PKG-INFO
+src/dealbot.egg-info/SOURCES.txt
+src/dealbot.egg-info/dependency_links.txt
+src/dealbot.egg-info/requires.txt
+src/dealbot.egg-info/top_level.txt
+tests/test_foundation.py

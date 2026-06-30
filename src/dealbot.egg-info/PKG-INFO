@@ -1,0 +1,38 @@
+Metadata-Version: 2.4
+Name: dealbot
+Version: 0.1.0
+Summary: A production-ready foundation for DealBot
+Author: DealBot Contributors
+License: MIT
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Dynamic: license-file
+
+# DealBot
+
+DealBot is a production-ready Python foundation for building automated deal tracking and monitoring workflows.
+
+## Features
+
+- Python 3.12 compatible package layout
+- Object-oriented application architecture
+- SQLite-backed configuration storage
+- Structured logging
+- Unit tests with pytest
+
+## Project Structure
+
+- src/dealbot/: application package
+- tests/: unit test suite
+
+## Development
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .[dev]
+pytest
+```
