@@ -9,6 +9,9 @@ Description-Content-Type: text/markdown
 License-File: LICENSE
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0; extra == "dev"
+Requires-Dist: pytest-asyncio>=0.23; extra == "dev"
+Requires-Dist: httpx>=0.28; extra == "dev"
+Requires-Dist: beautifulsoup4>=4.12; extra == "dev"
 Dynamic: license-file
 
 # DealBot
