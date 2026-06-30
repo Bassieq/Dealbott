@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import logging
+import os
+import resource
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from .core.config import Config
@@ -56,6 +60,7 @@ class DealBotApp:
                 retry_attempts=self.settings.http_retry_attempts,
                 backoff_base_seconds=self.settings.http_backoff_base_seconds,
                 backoff_max_seconds=self.settings.http_backoff_max_seconds,
+                database_manager=self.database,
             )
         )
         self.deal_scorer = deal_scorer or DealScorer(self.database)
@@ -89,6 +94,8 @@ class DealBotApp:
         }
 
     def initialize(self) -> None:
+        if self.initialized:
+            return
         self.database.initialize()
         self.profile_manager._database_manager = self.database
         self.search_manager._database_manager = self.database
@@ -96,18 +103,9 @@ class DealBotApp:
         self.market_analyzer._database_manager = self.database
         self.market_intelligence._database_manager = self.database
         self.notifier._database_manager = self.database
-        demo_profile = self.profile_manager.get("demo")
-        if demo_profile is not None and demo_profile.minimum_deal_score > 30:
-            previous_threshold = demo_profile.minimum_deal_score
-            demo_profile.minimum_deal_score = 30
-            self.profile_manager.save(demo_profile)
-            self.logger.info(
-                "Lowered demo minimum_deal_score from %s to %s for testing",
-                previous_threshold,
-                demo_profile.minimum_deal_score,
-            )
         self._profiles_loaded = self.profile_manager.list_active()
         self._load_metrics()
+        self._started_monotonic = time.monotonic()
         self.logger.info("DealBot initialized")
         self.initialized = True
 
@@ -143,8 +141,267 @@ class DealBotApp:
             "health": health,
         }
 
+    def status_snapshot(self) -> dict[str, Any]:
+        self.initialize()
+        now = datetime.now(UTC)
+        running_since_ts = self._read_metric("running_since_ts")
+        running_since = (
+            datetime.fromtimestamp(running_since_ts, tz=UTC).isoformat()
+            if running_since_ts is not None
+            else "unknown"
+        )
+        uptime_seconds = (
+            max(0.0, now.timestamp() - running_since_ts)
+            if running_since_ts is not None
+            else self._read_metric("uptime_seconds") or 0.0
+        )
+
+        profiles = self.profile_manager.list_all()
+        active_profiles = [profile for profile in profiles if profile.enabled]
+        disabled_profiles = [profile for profile in profiles if not profile.enabled]
+
+        scheduler_health = (
+            self.scheduler.health() if hasattr(self.scheduler, "health") else {}
+        )
+
+        with self.database.get_connection() as connection:
+            request_hour_row = connection.execute("""
+                SELECT COUNT(*) AS total
+                FROM http_request_log
+                WHERE source = 'marktplaats' AND created_at >= datetime('now', '-1 hour')
+                """).fetchone()
+            ad_total_today_row = connection.execute("""
+                SELECT COUNT(*) AS total
+                FROM advertisement_events
+                WHERE event_type = 'discovered_total' AND date(created_at) = date('now')
+                """).fetchone()
+            ad_new_today_row = connection.execute("""
+                SELECT COUNT(*) AS total
+                FROM advertisement_events
+                WHERE event_type = 'discovered_new' AND date(created_at) = date('now')
+                """).fetchone()
+            ad_duplicate_today_row = connection.execute("""
+                SELECT COUNT(*) AS total
+                FROM advertisement_events
+                WHERE event_type = 'duplicate_skipped' AND date(created_at) = date('now')
+                """).fetchone()
+            notification_sent_today_row = connection.execute("""
+                SELECT COUNT(*) AS total
+                FROM notification_history
+                WHERE status = 'sent' AND date(created_at) = date('now')
+                """).fetchone()
+            telegram_last_success_row = connection.execute("""
+                SELECT created_at
+                FROM notification_history
+                WHERE status = 'sent'
+                ORDER BY created_at DESC
+                LIMIT 1
+                """).fetchone()
+            telegram_last_failed_row = connection.execute("""
+                SELECT created_at
+                FROM notification_history
+                WHERE status NOT IN ('sent', 'duplicate', 'below_threshold')
+                ORDER BY created_at DESC
+                LIMIT 1
+                """).fetchone()
+            telegram_pending_row = connection.execute(
+                "SELECT COUNT(*) AS total FROM notification_history WHERE status = 'pending'"
+            ).fetchone()
+            ads_total_row = connection.execute(
+                "SELECT COUNT(*) AS total FROM advertisements"
+            ).fetchone()
+            profiles_total_row = connection.execute(
+                "SELECT COUNT(*) AS total FROM profiles"
+            ).fetchone()
+            notifications_total_row = connection.execute(
+                "SELECT COUNT(*) AS total FROM notification_history"
+            ).fetchone()
+
+        db_size = self._database_size_bytes()
+        system = self._system_snapshot()
+        metrics_payload = self.metrics_payload()
+        error_count = int(self._metrics.get("errors", 0.0))
+        health_status = (
+            "healthy"
+            if system["open_tasks"] <= 50 and error_count < 100
+            else "degraded"
+        )
+
+        return {
+            "uptime_seconds": uptime_seconds,
+            "running_since": running_since,
+            "current_version": "0.1.0",
+            "profiles": {
+                "active": len(active_profiles),
+                "disabled": len(disabled_profiles),
+            },
+            "scheduler": {
+                "running_workers": scheduler_health.get("running_tasks", 0),
+                "workers": scheduler_health.get("workers", []),
+            },
+            "marktplaats": {
+                "last_successful_request": self._read_timestamp_metric(
+                    "marktplaats_last_success_ts"
+                ),
+                "last_failed_request": self._read_timestamp_metric(
+                    "marktplaats_last_failed_ts"
+                ),
+                "average_response_time_ms": self._read_metric(
+                    "marktplaats_average_response_ms"
+                )
+                or 0.0,
+                "requests_per_hour": int(
+                    request_hour_row["total"] if request_hour_row is not None else 0
+                ),
+                "retry_count": int(self._read_metric("marktplaats_retry_count") or 0),
+            },
+            "advertisements": {
+                "total_discovered_today": int(
+                    ad_total_today_row["total"] if ad_total_today_row is not None else 0
+                ),
+                "new_today": int(
+                    ad_new_today_row["total"] if ad_new_today_row is not None else 0
+                ),
+                "duplicates_skipped": int(
+                    ad_duplicate_today_row["total"]
+                    if ad_duplicate_today_row is not None
+                    else 0
+                ),
+                "notifications_sent": int(
+                    notification_sent_today_row["total"]
+                    if notification_sent_today_row is not None
+                    else 0
+                ),
+            },
+            "telegram": {
+                "last_successful_message": (
+                    telegram_last_success_row["created_at"]
+                    if telegram_last_success_row is not None
+                    else None
+                ),
+                "last_failed_message": (
+                    telegram_last_failed_row["created_at"]
+                    if telegram_last_failed_row is not None
+                    else None
+                ),
+                "pending_notifications": int(
+                    telegram_pending_row["total"]
+                    if telegram_pending_row is not None
+                    else 0
+                ),
+            },
+            "database": {
+                "size_bytes": db_size,
+                "total_advertisements": int(
+                    ads_total_row["total"] if ads_total_row is not None else 0
+                ),
+                "total_profiles": int(
+                    profiles_total_row["total"] if profiles_total_row is not None else 0
+                ),
+                "notification_history": int(
+                    notifications_total_row["total"]
+                    if notifications_total_row is not None
+                    else 0
+                ),
+            },
+            "system": {
+                "memory_usage_mb": system["memory_usage_mb"],
+                "cpu_usage_percent": system["cpu_usage_percent"],
+                "open_tasks": system["open_tasks"],
+                "error_count": error_count,
+                "health_status": health_status,
+            },
+            "metrics": metrics_payload,
+        }
+
+    def status_text(self) -> str:
+        snapshot = self.status_snapshot()
+        worker_lines = []
+        for worker in snapshot["scheduler"]["workers"]:
+            worker_lines.append(
+                "- "
+                f"{worker['profile']}: last={worker.get('last_execution_at') or 'n/a'} "
+                f"next={worker.get('next_execution_at') or 'n/a'}"
+            )
+        workers_section = "\n".join(worker_lines) if worker_lines else "- none"
+
+        return (
+            "==========================\n"
+            "DealBot Status\n"
+            "==========================\n\n"
+            f"Uptime: {int(snapshot['uptime_seconds'])}s\n"
+            f"Running since: {snapshot['running_since']}\n"
+            f"Current version: {snapshot['current_version']}\n\n"
+            "Profiles:\n"
+            f"- Active profiles: {snapshot['profiles']['active']}\n"
+            f"- Disabled profiles: {snapshot['profiles']['disabled']}\n\n"
+            "Scheduler:\n"
+            f"- Running workers: {snapshot['scheduler']['running_workers']}\n"
+            f"{workers_section}\n\n"
+            "Marktplaats:\n"
+            f"- Last successful request: {snapshot['marktplaats']['last_successful_request']}\n"
+            f"- Last failed request: {snapshot['marktplaats']['last_failed_request']}\n"
+            f"- Average response time: {snapshot['marktplaats']['average_response_time_ms']:.2f}ms\n"
+            f"- Requests/hour: {snapshot['marktplaats']['requests_per_hour']}\n"
+            f"- Retry count: {snapshot['marktplaats']['retry_count']}\n\n"
+            "Advertisements:\n"
+            f"- Total discovered today: {snapshot['advertisements']['total_discovered_today']}\n"
+            f"- New today: {snapshot['advertisements']['new_today']}\n"
+            f"- Duplicates skipped: {snapshot['advertisements']['duplicates_skipped']}\n"
+            f"- Notifications sent: {snapshot['advertisements']['notifications_sent']}\n\n"
+            "Telegram:\n"
+            f"- Last successful message: {snapshot['telegram']['last_successful_message']}\n"
+            f"- Last failed message: {snapshot['telegram']['last_failed_message']}\n"
+            f"- Pending notifications: {snapshot['telegram']['pending_notifications']}\n\n"
+            "Database:\n"
+            f"- Database size: {snapshot['database']['size_bytes']} bytes\n"
+            f"- Total advertisements: {snapshot['database']['total_advertisements']}\n"
+            f"- Total profiles: {snapshot['database']['total_profiles']}\n"
+            f"- Notification history: {snapshot['database']['notification_history']}\n\n"
+            "System:\n"
+            f"- Memory usage: {snapshot['system']['memory_usage_mb']:.2f} MB\n"
+            f"- CPU usage: {snapshot['system']['cpu_usage_percent']:.2f}%\n"
+            f"- Open tasks: {snapshot['system']['open_tasks']}\n"
+            f"- Error count: {snapshot['system']['error_count']}\n"
+            f"- Health status: {snapshot['system']['health_status']}"
+        )
+
+    def logs_tail(self, lines: int = 100) -> str:
+        log_file = self.settings.log_file
+        if log_file is None:
+            fallback = Path("dealbot.log")
+            if fallback.exists():
+                log_file = fallback
+        if log_file is None:
+            return "No log file configured."
+        path = Path(log_file)
+        if not path.exists():
+            return f"Log file not found: {path}"
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            content = handle.readlines()
+        return "".join(content[-lines:]).rstrip("\n")
+
+    def metrics_payload(self) -> dict[str, Any]:
+        self.initialize()
+        with self.database.get_connection() as connection:
+            rows = connection.execute(
+                "SELECT key, value, updated_at FROM runtime_metrics ORDER BY key"
+            ).fetchall()
+        payload: dict[str, Any] = {}
+        for row in rows:
+            payload[row["key"]] = {
+                "value": row["value"],
+                "updated_at": row["updated_at"],
+            }
+        return payload
+
+    def metrics_json(self) -> str:
+        return json.dumps(self.metrics_payload(), indent=2)
+
     async def _start_runtime(self) -> None:
         self._shutdown_event.clear()
+        if self._read_metric("running_since_ts") is None:
+            self._set_metric("running_since_ts", datetime.now(UTC).timestamp())
         self.scheduler = Scheduler(
             self.profile_manager,
             job_runner=self._run_profile_job,
@@ -338,6 +595,38 @@ class DealBotApp:
             if key in self._metrics:
                 self._metrics[key] = value
 
+    def _read_metric(self, key: str) -> float | None:
+        with self.database.get_connection() as connection:
+            row = connection.execute(
+                "SELECT value FROM runtime_metrics WHERE key = ?",
+                (key,),
+            ).fetchone()
+        return float(row["value"]) if row is not None else None
+
+    def _set_metric(self, key: str, value: float) -> None:
+        with self.database.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO runtime_metrics (key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value=excluded.value,
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    key,
+                    value,
+                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()
+
+    def _read_timestamp_metric(self, key: str) -> str | None:
+        value = self._read_metric(key)
+        if value is None:
+            return None
+        return datetime.fromtimestamp(value, tz=UTC).isoformat()
+
     def _persist_metric(self, key: str) -> None:
         with self.database.get_connection() as connection:
             connection.execute(
@@ -379,6 +668,28 @@ class DealBotApp:
             )
             connection.commit()
 
+    def _database_size_bytes(self) -> int:
+        if not os.path.exists(self.database.db_path):
+            return 0
+        return int(os.path.getsize(self.database.db_path))
+
+    def _system_snapshot(self) -> dict[str, float | int]:
+        usage = resource.getrusage(resource.RUSAGE_SELF)
+        uptime_seconds = max(1.0, time.monotonic() - self._started_monotonic)
+        cpu_time = usage.ru_utime + usage.ru_stime
+        cpu_percent = max(0.0, min(100.0, (cpu_time / uptime_seconds) * 100.0))
+        memory_mb = usage.ru_maxrss / 1024.0
+        open_tasks = 0
+        try:
+            open_tasks = len(asyncio.all_tasks())
+        except RuntimeError:
+            open_tasks = 0
+        return {
+            "memory_usage_mb": float(memory_mb),
+            "cpu_usage_percent": float(cpu_percent),
+            "open_tasks": int(open_tasks),
+        }
+
     def _log_startup_banner(self) -> None:
         print("===================================")
         print("DealBot v0.1.0")
@@ -394,7 +705,10 @@ class DealBotApp:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="dealbot")
     parser.add_argument(
-        "command", nargs="?", default="start", choices=["start", "test", "doctor"]
+        "command",
+        nargs="?",
+        default="start",
+        choices=["start", "test", "doctor", "status", "logs", "metrics"],
     )
     args = parser.parse_args(argv)
 
@@ -403,5 +717,11 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(app.test_once())
     elif args.command == "doctor":
         asyncio.run(app.doctor())
+    elif args.command == "status":
+        print(app.status_text())
+    elif args.command == "logs":
+        print(app.logs_tail(lines=100))
+    elif args.command == "metrics":
+        print(app.metrics_json())
     else:
         app.run()

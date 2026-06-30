@@ -29,11 +29,15 @@ class MarktplaatsEngine(BaseEngine):
             if query_string
             else "https://www.marktplaats.nl/"
         )
-        self._logger.info("Marktplaats search started query=%s url=%s", search.query, url)
+        self._logger.info(
+            "Marktplaats search started query=%s url=%s", search.query, url
+        )
         try:
             html = await self._fetch_page(url)
         except Exception as exc:
-            self._logger.error("Marktplaats search failed query=%s error=%s", search.query, exc)
+            self._logger.error(
+                "Marktplaats search failed query=%s error=%s", search.query, exc
+            )
             return []
         results = self._parse_results(html)[: search.max_results]
         self._logger.info(

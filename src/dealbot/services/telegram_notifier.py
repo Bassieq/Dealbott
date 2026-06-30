@@ -167,7 +167,9 @@ class TelegramNotifier:
 
         return True
 
-    async def _post_with_retry(self, url: str, payload: dict[str, Any]) -> httpx.Response:
+    async def _post_with_retry(
+        self, url: str, payload: dict[str, Any]
+    ) -> httpx.Response:
         attempts = max(1, int(getattr(self._config, "http_retry_attempts", 3)))
         base_backoff = float(getattr(self._config, "http_backoff_base_seconds", 0.5))
         max_backoff = float(getattr(self._config, "http_backoff_max_seconds", 30.0))
@@ -176,7 +178,9 @@ class TelegramNotifier:
         last_error: Exception | None = None
         for attempt in range(1, attempts + 1):
             try:
-                response = await self._transport.post(url, json=payload, timeout=timeout)
+                response = await self._transport.post(
+                    url, json=payload, timeout=timeout
+                )
                 self._logger.info("HTTP status code: %s", response.status_code)
                 self._logger.info("Telegram response body: %s", response.text)
                 if response.status_code in {429, 500, 502, 503, 504}:

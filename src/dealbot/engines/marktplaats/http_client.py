@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 import time
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 from typing import Any
 
 import httpx
 
+from ...storage.database import DatabaseManager
 from ...utils.logging import Logger
 
 
@@ -21,6 +24,8 @@ class AsyncHttpClient:
         backoff_base_seconds: float = 0.5,
         backoff_max_seconds: float = 30.0,
         client: httpx.AsyncClient | None = None,
+        database_manager: DatabaseManager | None = None,
+        metric_source: str = "marktplaats",
     ) -> None:
         self.base_url = base_url
         self.timeout = timeout
@@ -29,9 +34,13 @@ class AsyncHttpClient:
         self.backoff_base_seconds = max(0.01, backoff_base_seconds)
         self.backoff_max_seconds = max(self.backoff_base_seconds, backoff_max_seconds)
         self._last_request_per_host: dict[str, float] = {}
-        self._client = client or httpx.AsyncClient(timeout=timeout, follow_redirects=True)
+        self._client = client or httpx.AsyncClient(
+            timeout=timeout, follow_redirects=True
+        )
         self._logger = Logger(name="dealbot.http_client").get_logger()
         self._consecutive_failures = 0
+        self._database_manager = database_manager
+        self._metric_source = metric_source
 
     async def close(self) -> None:
         await self._client.aclose()
@@ -41,6 +50,7 @@ class AsyncHttpClient:
     ) -> httpx.Response:
         host = urlparse(url).netloc or "default"
         for attempt in range(1, self.retry_attempts + 1):
+            request_started = time.monotonic()
             try:
                 await self._wait_for_rate_limit(host)
                 response = await self._client.get(url, headers=headers)
@@ -56,9 +66,28 @@ class AsyncHttpClient:
                         self._consecutive_failures,
                     )
                 self._consecutive_failures = 0
+                self._record_request_metric(
+                    url,
+                    success=True,
+                    response_time_ms=(time.monotonic() - request_started) * 1000,
+                    retries=attempt - 1,
+                    status_code=response.status_code,
+                    error=None,
+                )
                 return response
             except (httpx.HTTPError, httpx.TimeoutException) as exc:
                 self._consecutive_failures += 1
+                self._record_request_metric(
+                    url,
+                    success=False,
+                    response_time_ms=(time.monotonic() - request_started) * 1000,
+                    retries=attempt - 1,
+                    status_code=getattr(
+                        getattr(exc, "response", None), "status_code", None
+                    ),
+                    error=str(exc),
+                )
+                self._increment_metric("marktplaats_retry_count", 1)
                 if attempt >= self.retry_attempts:
                     self._logger.error(
                         "HTTP request failed after %s attempts: %s",
@@ -80,6 +109,95 @@ class AsyncHttpClient:
                 await asyncio.sleep(backoff)
 
         raise RuntimeError("unreachable")
+
+    def _record_request_metric(
+        self,
+        url: str,
+        *,
+        success: bool,
+        response_time_ms: float,
+        retries: int,
+        status_code: int | None,
+        error: str | None,
+    ) -> None:
+        if self._database_manager is None:
+            return
+        now = datetime.now(UTC).replace(microsecond=0).isoformat()
+        with self._database_manager.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO http_request_log (
+                    source,
+                    url,
+                    success,
+                    response_time_ms,
+                    retries,
+                    status_code,
+                    error,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    self._metric_source,
+                    url,
+                    1 if success else 0,
+                    response_time_ms,
+                    retries,
+                    status_code,
+                    error,
+                    now,
+                ),
+            )
+            self._set_metric(
+                connection,
+                (
+                    "marktplaats_last_success_ts"
+                    if success
+                    else "marktplaats_last_failed_ts"
+                ),
+                float(datetime.now(UTC).timestamp()),
+                now,
+            )
+            if success:
+                row = connection.execute(
+                    "SELECT AVG(response_time_ms) FROM http_request_log WHERE source = ? AND success = 1",
+                    (self._metric_source,),
+                ).fetchone()
+                if row is not None and row[0] is not None:
+                    self._set_metric(
+                        connection,
+                        "marktplaats_average_response_ms",
+                        float(row[0]),
+                        now,
+                    )
+            connection.commit()
+
+    def _increment_metric(self, key: str, amount: int) -> None:
+        if self._database_manager is None:
+            return
+        now = datetime.now(UTC).replace(microsecond=0).isoformat()
+        with self._database_manager.get_connection() as connection:
+            row = connection.execute(
+                "SELECT value FROM runtime_metrics WHERE key = ?",
+                (key,),
+            ).fetchone()
+            current = float(row["value"]) if row is not None else 0.0
+            self._set_metric(connection, key, current + amount, now)
+            connection.commit()
+
+    def _set_metric(
+        self, connection: sqlite3.Connection, key: str, value: float, updated_at: str
+    ) -> None:
+        connection.execute(
+            """
+            INSERT INTO runtime_metrics (key, value, updated_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+                value=excluded.value,
+                updated_at=excluded.updated_at
+            """,
+            (key, value, updated_at),
+        )
 
     async def _wait_for_rate_limit(self, host: str) -> None:
         now = time.monotonic()

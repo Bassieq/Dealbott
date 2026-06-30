@@ -100,6 +100,8 @@ class MigrationManager:
                 updated_at TEXT NOT NULL
             )
             """)
+        self._ensure_column("scheduler_workers", "last_execution_at", "TEXT")
+        self._ensure_column("scheduler_workers", "next_execution_at", "TEXT")
         self._connection.execute("""
             CREATE TABLE IF NOT EXISTS runtime_metrics (
                 key TEXT PRIMARY KEY,
@@ -107,4 +109,42 @@ class MigrationManager:
                 updated_at TEXT NOT NULL
             )
             """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS http_request_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source TEXT NOT NULL,
+                url TEXT NOT NULL,
+                success INTEGER NOT NULL,
+                response_time_ms REAL,
+                retries INTEGER NOT NULL DEFAULT 0,
+                status_code INTEGER,
+                error TEXT,
+                created_at TEXT NOT NULL
+            )
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_http_request_log_source_created_at
+            ON http_request_log(source, created_at)
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS advertisement_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ad_url TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_advertisement_events_type_created_at
+            ON advertisement_events(event_type, created_at)
+            """)
         self._connection.commit()
+
+    def _ensure_column(self, table: str, column: str, declaration: str) -> None:
+        columns = self._connection.execute(f"PRAGMA table_info({table})").fetchall()
+        names = {str(row[1]) for row in columns}
+        if column in names:
+            return
+        self._connection.execute(
+            f"ALTER TABLE {table} ADD COLUMN {column} {declaration}"
+        )

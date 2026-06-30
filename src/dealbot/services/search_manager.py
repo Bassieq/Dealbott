@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from ..models.ad import Ad
 from ..models.search import Search
 from ..storage.database import DatabaseManager
@@ -59,7 +61,9 @@ class SearchManager:
     ) -> list[Ad]:
         discovered: list[Ad] = []
         for ad in advertisements:
+            self._record_ad_event(ad.url, "discovered_total")
             if self._advertisement_repository.exists(ad.url):
+                self._record_ad_event(ad.url, "duplicate_skipped")
                 continue
             record = AdvertisementRecord(
                 external_id=ad.url,
@@ -69,8 +73,24 @@ class SearchManager:
                 description=ad.description,
             )
             self._advertisement_repository.create(record)
+            self._record_ad_event(ad.url, "discovered_new")
             discovered.append(ad)
         return discovered
 
     async def mark_last_seen_ad(self, search_id: int, advertisement_id: str) -> None:
         await self.update_search(search_id, last_seen_ad_id=advertisement_id)
+
+    def _record_ad_event(self, ad_url: str, event_type: str) -> None:
+        with self._database_manager.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO advertisement_events (ad_url, event_type, created_at)
+                VALUES (?, ?, ?)
+                """,
+                (
+                    ad_url,
+                    event_type,
+                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()

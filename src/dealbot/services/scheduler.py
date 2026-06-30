@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Awaitable, Callable
 
 from ..profiles.manager import ProfileManager
@@ -47,6 +47,8 @@ class Scheduler:
         status: str,
         last_error: str | None = None,
         heartbeat: bool = False,
+        last_execution_at: str | None = None,
+        next_execution_at: str | None = None,
     ) -> None:
         with self._database_manager.get_connection() as connection:
             existing = connection.execute(
@@ -68,14 +70,18 @@ class Scheduler:
                     last_error,
                     last_started_at,
                     last_heartbeat_at,
+                    last_execution_at,
+                    next_execution_at,
                     updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(profile_name) DO UPDATE SET
                     status=excluded.status,
                     restart_count=excluded.restart_count,
                     last_error=excluded.last_error,
                     last_started_at=COALESCE(excluded.last_started_at, scheduler_workers.last_started_at),
                     last_heartbeat_at=COALESCE(excluded.last_heartbeat_at, scheduler_workers.last_heartbeat_at),
+                    last_execution_at=COALESCE(excluded.last_execution_at, scheduler_workers.last_execution_at),
+                    next_execution_at=COALESCE(excluded.next_execution_at, scheduler_workers.next_execution_at),
                     updated_at=excluded.updated_at
                 """,
                 (
@@ -85,6 +91,8 @@ class Scheduler:
                     last_error,
                     started_at,
                     heartbeat_at,
+                    last_execution_at,
+                    next_execution_at,
                     self._now(),
                 ),
             )
@@ -149,11 +157,26 @@ class Scheduler:
             self._persist_worker_state(profile.name, status="running", heartbeat=True)
             try:
                 await self._run_profile_once(profile)
-                self._persist_worker_state(profile.name, status="idle")
+                now = datetime.now(UTC).replace(microsecond=0)
+                self._persist_worker_state(
+                    profile.name,
+                    status="idle",
+                    last_execution_at=now.isoformat(),
+                    next_execution_at=(
+                        now + timedelta(seconds=profile.polling_interval)
+                    ).isoformat(),
+                )
             except Exception as exc:  # pragma: no cover - defensive logging
                 self._logger.exception("Profile %s failed: %s", profile.name, exc)
+                now = datetime.now(UTC).replace(microsecond=0)
                 self._persist_worker_state(
-                    profile.name, status="error", last_error=str(exc)
+                    profile.name,
+                    status="error",
+                    last_error=str(exc),
+                    last_execution_at=now.isoformat(),
+                    next_execution_at=(
+                        now + timedelta(seconds=profile.polling_interval)
+                    ).isoformat(),
                 )
             try:
                 await asyncio.wait_for(
@@ -180,7 +203,9 @@ class Scheduler:
                     task.result()
                 except asyncio.CancelledError:
                     failure_reason = "worker cancelled"
-                except Exception as exc:  # pragma: no cover - defensive watchdog logging
+                except (
+                    Exception
+                ) as exc:  # pragma: no cover - defensive watchdog logging
                     failure_reason = str(exc)
                 self._logger.warning(
                     "Watchdog restarting worker %s (restart #%s): %s",
@@ -215,9 +240,17 @@ class Scheduler:
 
     def health(self) -> dict[str, Any]:
         with self._database_manager.get_connection() as connection:
-            rows = connection.execute(
-                "SELECT profile_name, status, restart_count, last_error, last_heartbeat_at FROM scheduler_workers"
-            ).fetchall()
+            rows = connection.execute("""
+                SELECT
+                    profile_name,
+                    status,
+                    restart_count,
+                    last_error,
+                    last_heartbeat_at,
+                    last_execution_at,
+                    next_execution_at
+                FROM scheduler_workers
+                """).fetchall()
         return {
             "running_tasks": len(self._tasks),
             "workers": [
@@ -227,6 +260,8 @@ class Scheduler:
                     "restart_count": row["restart_count"],
                     "last_error": row["last_error"],
                     "last_heartbeat_at": row["last_heartbeat_at"],
+                    "last_execution_at": row["last_execution_at"],
+                    "next_execution_at": row["next_execution_at"],
                 }
                 for row in rows
             ],
