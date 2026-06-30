@@ -21,6 +21,12 @@ class MarktplaatsEngine(BaseEngine):
         params = {
             "q": search.query,
             "location": search.location or "",
+            "postcode": search.postal_code or "",
+            "distanceMeters": (
+                str(search.radius_km * 1000) if search.radius_km is not None else ""
+            ),
+            "categoryId": search.category or "",
+            "condition": search.condition or "",
             "limit": search.max_results,
         }
         query_string = urlencode({key: value for key, value in params.items() if value})

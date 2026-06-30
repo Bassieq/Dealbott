@@ -115,6 +115,15 @@ class TelegramNotifier:
         score: DealScore,
         market_context: dict[str, Any] | None = None,
     ) -> bool:
+        if not profile.telegram_enabled:
+            self._record_history(
+                profile.name,
+                ad.url,
+                status="telegram_disabled",
+                detail="profile telegram notifications disabled",
+            )
+            return False
+
         token = self.bot_token
         chat_id = self.chat_id
 
@@ -132,13 +141,23 @@ class TelegramNotifier:
                 "Telegram credentials missing: both bot token and chat id are required"
             )
 
-        if score.score < profile.minimum_deal_score:
+        threshold = profile.effective_minimum_score()
+        if score.score < threshold:
             self._mark_notified(profile.name, ad.url)
             self._record_history(
                 profile.name,
                 ad.url,
                 status="below_threshold",
-                detail=f"score={score.score}, threshold={profile.minimum_deal_score}",
+                detail=f"score={score.score}, threshold={threshold}",
+            )
+            return False
+
+        if self._cooldown_active(profile.name, profile.notification_cooldown_minutes):
+            self._record_history(
+                profile.name,
+                ad.url,
+                status="cooldown",
+                detail="notification cooldown active",
             )
             return False
 
@@ -252,6 +271,27 @@ class TelegramNotifier:
                 ),
             )
             connection.commit()
+
+    def _cooldown_active(self, profile_name: str, cooldown_minutes: int) -> bool:
+        if cooldown_minutes <= 0:
+            return False
+        with self._database_manager.get_connection() as connection:
+            row = connection.execute(
+                "SELECT MAX(notified_at) AS last_notified_at FROM notified_ads WHERE profile_name = ?",
+                (profile_name,),
+            ).fetchone()
+        if row is None or row["last_notified_at"] is None:
+            return False
+        try:
+            last_notified = datetime.fromisoformat(row["last_notified_at"])
+        except ValueError:
+            return False
+        if last_notified.tzinfo is None:
+            last_notified = last_notified.replace(tzinfo=UTC)
+        elapsed_seconds = (
+            datetime.now(UTC) - last_notified.astimezone(UTC)
+        ).total_seconds()
+        return elapsed_seconds < (cooldown_minutes * 60)
 
     async def close(self) -> None:
         if hasattr(self._transport, "_client"):

@@ -138,6 +138,16 @@ class MigrationManager:
             CREATE INDEX IF NOT EXISTS idx_advertisement_events_type_created_at
             ON advertisement_events(event_type, created_at)
             """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS profile_test_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                profile_name TEXT NOT NULL,
+                ads_found INTEGER NOT NULL,
+                ads_after_filters INTEGER NOT NULL,
+                ads_would_notify INTEGER NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """)
         self._connection.commit()
 
     def _ensure_column(self, table: str, column: str, declaration: str) -> None:

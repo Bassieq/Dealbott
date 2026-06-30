@@ -127,6 +127,67 @@ class DealBotApp:
             return {"status": "ok", "profiles": 0}
         return await self._run_profile_job(profiles[0])
 
+    async def profile_test(self, profile_name: str) -> dict[str, int | str]:
+        self.initialize()
+        profile = self.profile_manager.get(profile_name)
+        if profile is None:
+            raise LookupError(f"Profile '{profile_name}' not found")
+
+        search = Search(
+            query=profile.effective_query(),
+            location=(
+                profile.location
+                or (profile.allowed_locations[0] if profile.allowed_locations else None)
+            ),
+            postal_code=profile.postal_code,
+            radius_km=profile.radius_km,
+            category=profile.category,
+            condition=profile.condition,
+            max_results=50,
+        )
+        ads = await self.engine.search(search)
+        filtered_ads = self._apply_profile_filters(profile, ads)
+        threshold = profile.effective_minimum_score()
+        notify_candidates = 0
+        for ad in filtered_ads:
+            context = {
+                "similar_prices": [ad.price] if ad.price is not None else [],
+                "age_days": 1,
+                "image_count": 1 if ad.image else 0,
+                "seller_reputation": 4.0,
+            }
+            score = self.deal_scorer.score_ad(ad, context)
+            if profile.telegram_enabled and score.score >= threshold:
+                notify_candidates += 1
+
+        with self.database.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO profile_test_runs(
+                    profile_name,
+                    ads_found,
+                    ads_after_filters,
+                    ads_would_notify,
+                    created_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    profile.name,
+                    len(ads),
+                    len(filtered_ads),
+                    notify_candidates,
+                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()
+
+        return {
+            "profile": profile.name,
+            "ads_found": len(ads),
+            "ads_after_filters": len(filtered_ads),
+            "ads_would_notify": notify_candidates,
+        }
+
     async def doctor(self) -> dict[str, Any]:
         self.initialize()
         health = self.health_check()
@@ -424,7 +485,7 @@ class DealBotApp:
         self.logger.info("Executing profile %s", profile.name)
         try:
             search = Search(
-                query=profile.search_query,
+                query=profile.effective_query(),
                 location=(
                     profile.location
                     or (
@@ -433,18 +494,34 @@ class DealBotApp:
                         else None
                     )
                 ),
+                postal_code=profile.postal_code,
+                radius_km=profile.radius_km,
+                category=profile.category,
+                condition=profile.condition,
                 max_results=10,
             )
             search_record = await self.search_manager.add_search(search)
             ads = await self.engine.search(search)
             self.logger.info("Discovered %s ads for %s", len(ads), profile.name)
             self._increment_metric("ads_found", len(ads))
+            filtered_ads = self._apply_profile_filters(profile, ads)
+            self.logger.info(
+                "Filtered %s/%s ads for profile %s",
+                len(filtered_ads),
+                len(ads),
+                profile.name,
+            )
             if search_record.id is not None:
                 await self.search_manager.record_discovered_ads(search_record.id, ads)
-            stats = await self.market_analyzer.analyze_query(profile.search_query, ads)
-            _, fair_values = self.market_intelligence.analyze_profile(profile, ads)
+            stats = await self.market_analyzer.analyze_query(
+                profile.effective_query(), filtered_ads
+            )
+            _, fair_values = self.market_intelligence.analyze_profile(
+                profile, filtered_ads
+            )
             notified = 0
-            for ad in ads:
+            threshold = profile.effective_minimum_score()
+            for ad in filtered_ads:
                 fair_value = fair_values.get(ad.url)
                 fair_value_payload: dict[str, object] = {}
                 percentage_below_market = "N/A"
@@ -495,7 +572,7 @@ class DealBotApp:
                     "Scored ad '%s': score=%s, threshold=%s",
                     ad.title,
                     score.score,
-                    profile.minimum_deal_score,
+                    threshold,
                 )
                 market_context = {
                     "location": (
@@ -701,16 +778,147 @@ class DealBotApp:
         self.logger.info("✓ Marktplaats engine ready")
         self.logger.info("✓ Notification platform ready")
 
+    def _apply_profile_filters(self, profile: Profile, ads: list[Any]) -> list[Any]:
+        include_keywords = [keyword.lower() for keyword in profile.include_keywords]
+        exclude_keywords = [keyword.lower() for keyword in profile.exclude_keywords]
+        exact_phrases = [phrase.lower() for phrase in profile.exact_phrases]
+        seller_counts: dict[str, int] = {}
+        for ad in ads:
+            seller = (getattr(ad, "seller", None) or "").strip().lower()
+            if seller:
+                seller_counts[seller] = seller_counts.get(seller, 0) + 1
+
+        filtered: list[Any] = []
+        for ad in ads:
+            title = (getattr(ad, "title", "") or "").lower()
+            description = (getattr(ad, "description", "") or "").lower()
+            combined = f"{title} {description}".strip()
+
+            if include_keywords and not any(
+                keyword in combined for keyword in include_keywords
+            ):
+                continue
+            if exclude_keywords and any(
+                keyword in combined for keyword in exclude_keywords
+            ):
+                continue
+            if exact_phrases and not all(
+                phrase in combined for phrase in exact_phrases
+            ):
+                continue
+
+            if profile.category and profile.category.lower() not in combined:
+                continue
+            if profile.condition and profile.condition.lower() not in combined:
+                continue
+
+            price = getattr(ad, "price", None)
+            if profile.ignore_without_price and price is None:
+                continue
+            if (
+                price is not None
+                and profile.price_min is not None
+                and price < profile.price_min
+            ):
+                continue
+            if (
+                price is not None
+                and profile.price_max is not None
+                and price > profile.price_max
+            ):
+                continue
+
+            if profile.ignore_without_images and not getattr(ad, "image", None):
+                continue
+
+            if profile.ignore_older_than_hours is not None:
+                posting_date = getattr(ad, "posting_date", None)
+                if posting_date:
+                    try:
+                        posted = datetime.fromisoformat(str(posting_date))
+                        if posted.tzinfo is None:
+                            posted = posted.replace(tzinfo=UTC)
+                        max_age_seconds = profile.ignore_older_than_hours * 3600
+                        age_seconds = (
+                            datetime.now(UTC) - posted.astimezone(UTC)
+                        ).total_seconds()
+                        if age_seconds > max_age_seconds:
+                            continue
+                    except ValueError:
+                        pass
+
+            if profile.ignore_sellers_with_less_than_ads is not None:
+                seller = (getattr(ad, "seller", None) or "").strip().lower()
+                if (
+                    seller_counts.get(seller, 0)
+                    < profile.ignore_sellers_with_less_than_ads
+                ):
+                    continue
+
+            filtered.append(ad)
+
+        return filtered
+
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="dealbot")
-    parser.add_argument(
-        "command",
-        nargs="?",
-        default="start",
-        choices=["start", "test", "doctor", "status", "logs", "metrics"],
-    )
+    subparsers = parser.add_subparsers(dest="command")
+
+    subparsers.add_parser("start")
+    subparsers.add_parser("test")
+    subparsers.add_parser("doctor")
+    subparsers.add_parser("status")
+    subparsers.add_parser("logs")
+    subparsers.add_parser("metrics")
+
+    profile_parser = subparsers.add_parser("profile")
+    profile_subparsers = profile_parser.add_subparsers(dest="profile_command")
+
+    for action in ["create", "edit"]:
+        action_parser = profile_subparsers.add_parser(action)
+        action_parser.add_argument("name")
+        action_parser.add_argument("--enabled", dest="enabled", action="store_true")
+        action_parser.add_argument("--disabled", dest="enabled", action="store_false")
+        action_parser.set_defaults(enabled=None)
+        action_parser.add_argument("--poll-interval", type=int)
+        action_parser.add_argument("--include-keyword", action="append", default=[])
+        action_parser.add_argument("--exclude-keyword", action="append", default=[])
+        action_parser.add_argument("--exact-phrase", action="append", default=[])
+        action_parser.add_argument("--category")
+        action_parser.add_argument("--condition")
+        action_parser.add_argument("--price-min", type=float)
+        action_parser.add_argument("--price-max", type=float)
+        action_parser.add_argument("--postal-code")
+        action_parser.add_argument("--radius-km", type=int)
+        action_parser.add_argument("--telegram-enabled", action="store_true")
+        action_parser.add_argument(
+            "--telegram-disabled", action="store_false", dest="telegram_enabled"
+        )
+        action_parser.set_defaults(telegram_enabled=None)
+        action_parser.add_argument("--minimum-score", type=int)
+        action_parser.add_argument("--cooldown-minutes", type=int)
+        action_parser.add_argument("--ignore-older-hours", type=int)
+        action_parser.add_argument("--ignore-sellers-less-than", type=int)
+        action_parser.add_argument("--ignore-without-images", action="store_true")
+        action_parser.add_argument("--ignore-without-price", action="store_true")
+
+    delete_parser = profile_subparsers.add_parser("delete")
+    delete_parser.add_argument("name")
+
+    enable_parser = profile_subparsers.add_parser("enable")
+    enable_parser.add_argument("name")
+
+    disable_parser = profile_subparsers.add_parser("disable")
+    disable_parser.add_argument("name")
+
+    profile_subparsers.add_parser("list")
+
+    test_profile_parser = profile_subparsers.add_parser("test")
+    test_profile_parser.add_argument("name")
+
     args = parser.parse_args(argv)
+    if args.command is None:
+        args.command = "start"
 
     app = DealBotApp()
     if args.command == "test":
@@ -723,5 +931,123 @@ def main(argv: list[str] | None = None) -> None:
         print(app.logs_tail(lines=100))
     elif args.command == "metrics":
         print(app.metrics_json())
+    elif args.command == "profile":
+        app.initialize()
+        if args.profile_command == "create":
+            include_keywords = [
+                item.strip() for item in args.include_keyword if item.strip()
+            ]
+            exact_phrases = [item.strip() for item in args.exact_phrase if item.strip()]
+            profile = Profile(
+                name=args.name,
+                enabled=True if args.enabled is None else args.enabled,
+                polling_interval=args.poll_interval or 300,
+                include_keywords=include_keywords,
+                exclude_keywords=[
+                    item.strip() for item in args.exclude_keyword if item.strip()
+                ],
+                exact_phrases=exact_phrases,
+                category=args.category,
+                condition=args.condition,
+                price_min=args.price_min,
+                price_max=args.price_max,
+                postal_code=args.postal_code,
+                radius_km=args.radius_km,
+                telegram_enabled=(
+                    True if args.telegram_enabled is None else args.telegram_enabled
+                ),
+                minimum_score=(
+                    args.minimum_score if args.minimum_score is not None else 70
+                ),
+                notification_cooldown_minutes=args.cooldown_minutes or 0,
+                ignore_older_than_hours=args.ignore_older_hours,
+                ignore_sellers_with_less_than_ads=args.ignore_sellers_less_than,
+                ignore_without_images=args.ignore_without_images,
+                ignore_without_price=args.ignore_without_price,
+                search_keywords=include_keywords,
+                search_query=" ".join(
+                    include_keywords + [f'"{phrase}"' for phrase in exact_phrases]
+                ),
+            )
+            created = app.profile_manager.create(profile)
+            print(f"Created profile: {created.name}")
+        elif args.profile_command == "edit":
+            changes: dict[str, Any] = {}
+            if args.enabled is not None:
+                changes["enabled"] = args.enabled
+            if args.poll_interval is not None:
+                changes["polling_interval"] = args.poll_interval
+            if args.include_keyword:
+                include_keywords = [
+                    item.strip() for item in args.include_keyword if item.strip()
+                ]
+                changes["include_keywords"] = include_keywords
+                changes["search_keywords"] = include_keywords
+            if args.exclude_keyword:
+                changes["exclude_keywords"] = [
+                    item.strip() for item in args.exclude_keyword if item.strip()
+                ]
+            if args.exact_phrase:
+                changes["exact_phrases"] = [
+                    item.strip() for item in args.exact_phrase if item.strip()
+                ]
+            if args.category is not None:
+                changes["category"] = args.category
+            if args.condition is not None:
+                changes["condition"] = args.condition
+            if args.price_min is not None:
+                changes["price_min"] = args.price_min
+            if args.price_max is not None:
+                changes["price_max"] = args.price_max
+            if args.postal_code is not None:
+                changes["postal_code"] = args.postal_code
+            if args.radius_km is not None:
+                changes["radius_km"] = args.radius_km
+            if args.telegram_enabled is not None:
+                changes["telegram_enabled"] = args.telegram_enabled
+            if args.minimum_score is not None:
+                changes["minimum_score"] = args.minimum_score
+            if args.cooldown_minutes is not None:
+                changes["notification_cooldown_minutes"] = args.cooldown_minutes
+            if args.ignore_older_hours is not None:
+                changes["ignore_older_than_hours"] = args.ignore_older_hours
+            if args.ignore_sellers_less_than is not None:
+                changes["ignore_sellers_with_less_than_ads"] = (
+                    args.ignore_sellers_less_than
+                )
+            if args.ignore_without_images:
+                changes["ignore_without_images"] = True
+            if args.ignore_without_price:
+                changes["ignore_without_price"] = True
+            updated = app.profile_manager.update(args.name, **changes)
+            print(f"Updated profile: {updated.name}")
+        elif args.profile_command == "delete":
+            app.profile_manager.delete(args.name)
+            print(f"Deleted profile: {args.name}")
+        elif args.profile_command == "enable":
+            app.profile_manager.enable(args.name)
+            print(f"Enabled profile: {args.name}")
+        elif args.profile_command == "disable":
+            app.profile_manager.disable(args.name)
+            print(f"Disabled profile: {args.name}")
+        elif args.profile_command == "list":
+            profiles = app.profile_manager.list_all()
+            if not profiles:
+                print("No profiles configured.")
+            for profile in profiles:
+                status = "enabled" if profile.enabled else "disabled"
+                print(
+                    f"- {profile.name} ({status}) query='{profile.effective_query()}' min_score={profile.effective_minimum_score()}"
+                )
+        elif args.profile_command == "test":
+            result = asyncio.run(app.profile_test(args.name))
+            print(f"Ads found: {result['ads_found']}")
+            print(f"Ads after filters: {result['ads_after_filters']}")
+            print(
+                "Ads that would generate notifications: "
+                f"{result['ads_would_notify']}"
+            )
+        else:
+            profile_parser.print_help()
     else:
         app.run()
