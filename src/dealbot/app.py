@@ -65,6 +65,16 @@ class DealBotApp:
         self.deal_scorer._database_manager = self.database
         self.market_analyzer._database_manager = self.database
         self.notifier._database_manager = self.database
+        demo_profile = self.profile_manager.get("demo")
+        if demo_profile is not None and demo_profile.minimum_deal_score > 30:
+            previous_threshold = demo_profile.minimum_deal_score
+            demo_profile.minimum_deal_score = 30
+            self.profile_manager.save(demo_profile)
+            self.logger.info(
+                "Lowered demo minimum_deal_score from %s to %s for testing",
+                previous_threshold,
+                demo_profile.minimum_deal_score,
+            )
         self._profiles_loaded = self.profile_manager.list_enabled()
         self.logger.info("DealBot initialized")
         self.initialized = True
