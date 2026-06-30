@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from .config import Settings
-from .database import DatabaseManager
-from .logging_config import get_logger
+from .core.config import Config
+from .storage.database import DatabaseManager
+from .utils.logging import Logger
 
 
 class DealBotApp:
-    def __init__(self, settings: Settings | None = None) -> None:
-        self.settings = settings or Settings()
-        self.logger = get_logger("dealbot.app", level=self.settings.log_level, log_file=self.settings.log_file)
+    def __init__(self, settings: Config | None = None) -> None:
+        self.settings = settings or Config()
+        self.logger = Logger(name="dealbot.app", level=self.settings.log_level, log_file=self.settings.log_file).get_logger()
         self.database = DatabaseManager(self.settings.database_path)
         self.initialized = False
 

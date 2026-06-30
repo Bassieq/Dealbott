@@ -1,8 +1,9 @@
 """DealBot package."""
 
 from .app import DealBotApp
-from .config import Settings
-from .database import DatabaseManager
-from .logging_config import get_logger
+from .core.config import Config
+from .models import Ad, Search
+from .storage.database import DatabaseManager
+from .utils.logging import Logger
 
-__all__ = ["DealBotApp", "DatabaseManager", "Settings", "get_logger"]
+__all__ = ["Ad", "Config", "DatabaseManager", "DealBotApp", "Logger", "Search"]
