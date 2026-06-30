@@ -48,6 +48,35 @@ def test_image_and_seller_rules_handle_optional_data():
     assert seller_rule.score(ad, context={"seller_reputation": 4.7}) == 100
 
 
+def test_deal_scorer_reduces_score_when_market_confidence_is_low():
+    scorer = DealScorer(database_manager=DatabaseManager(db_path=":memory:"))
+    ad = Ad(title="Phone", url="https://example.com/low-confidence", price=100.0)
+
+    low_confidence_score = scorer.score_ad(
+        ad,
+        context={
+            "similar_prices": [140.0, 145.0, 150.0],
+            "age_days": 1,
+            "image_count": 5,
+            "seller_reputation": 4.8,
+            "fair_market_value": {"value": 145.0, "confidence": 10.0},
+        },
+    )
+    high_confidence_score = scorer.score_ad(
+        ad,
+        context={
+            "similar_prices": [140.0, 145.0, 150.0],
+            "age_days": 1,
+            "image_count": 5,
+            "seller_reputation": 4.8,
+            "fair_market_value": {"value": 145.0, "confidence": 95.0},
+        },
+    )
+
+    assert low_confidence_score.score < high_confidence_score.score
+    assert low_confidence_score.breakdown["MarketConfidencePenalty"] < 0
+
+
 @pytest.mark.asyncio
 async def test_deal_scorer_persists_score(tmp_path):
     database_manager = DatabaseManager(db_path=tmp_path / "scores.db")

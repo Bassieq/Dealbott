@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import httpx
@@ -39,6 +40,7 @@ class TelegramNotifier:
         self._config = config or Config()
         self._transport = transport or HttpxTelegramTransport()
         self._database_manager = database_manager or DatabaseManager()
+        self._database_manager.initialize()
         self._logger = Logger(name="dealbot.telegram").get_logger()
 
     @property
@@ -57,10 +59,24 @@ class TelegramNotifier:
         token = self.bot_token
         if not token:
             raise ValueError("Telegram bot token is not configured")
-        return f"https://api.telegram.org/bot{token}/sendMessage"
+        clean_token = token.strip()
+        if not clean_token:
+            raise ValueError("Telegram bot token is empty")
+        if clean_token.lower().startswith("bot"):
+            self._logger.warning(
+                "Telegram bot token had unexpected 'bot' prefix; normalizing"
+            )
+            clean_token = clean_token[3:]
+        return f"https://api.telegram.org/bot{clean_token}/sendMessage"
 
-    def _build_safe_url(self) -> str:
-        return "https://api.telegram.org/bot<redacted>/sendMessage"
+    def _build_safe_url(self, url: str) -> str:
+        token = self.bot_token
+        if not token:
+            return url
+        clean_token = token.strip()
+        if clean_token.lower().startswith("bot"):
+            clean_token = clean_token[3:]
+        return url.replace(clean_token, "<redacted>", 1)
 
     def _build_message(
         self,
@@ -98,8 +114,6 @@ class TelegramNotifier:
         score: DealScore,
         market_context: dict[str, Any] | None = None,
     ) -> bool:
-        del ad, profile, score, market_context
-
         token = self.bot_token
         chat_id = self.chat_id
 
@@ -111,12 +125,23 @@ class TelegramNotifier:
                 "Telegram credentials missing: both bot token and chat id are required"
             )
 
-        url = self._build_url()
-        safe_url = self._build_safe_url()
-        payload = {"chat_id": chat_id, "text": "DealBot test message"}
+        if score.score < profile.minimum_deal_score:
+            self._mark_notified(profile.name, ad.url)
+            return False
 
-        self._logger.info("HTTP request URL: %s", safe_url)
-        response = await self._transport.post(url, payload, timeout=10.0)
+        if self._is_duplicate(profile.name, ad.url):
+            return False
+
+        url = self._build_url()
+        text = self._build_message(ad, profile, score, market_context)
+        payload: dict[str, Any] = {
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": "Markdown",
+            "disable_web_page_preview": False,
+        }
+
+        response = await self._transport.post(url, json=payload, timeout=30)
         self._logger.info("HTTP status code: %s", response.status_code)
         self._logger.info("Telegram response body: %s", response.text)
 
@@ -125,7 +150,32 @@ class TelegramNotifier:
         if not isinstance(body, dict) or body.get("ok") is not True:
             raise RuntimeError(f"Telegram rejected request: {response.text}")
 
+        self._mark_notified(profile.name, ad.url)
+
         return True
+
+    def _is_duplicate(self, profile_name: str, ad_url: str) -> bool:
+        with self._database_manager.get_connection() as connection:
+            row = connection.execute(
+                "SELECT 1 FROM notified_ads WHERE profile_name = ? AND ad_url = ?",
+                (profile_name, ad_url),
+            ).fetchone()
+        return row is not None
+
+    def _mark_notified(self, profile_name: str, ad_url: str) -> None:
+        with self._database_manager.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT OR REPLACE INTO notified_ads (profile_name, ad_url, notified_at)
+                VALUES (?, ?, ?)
+                """,
+                (
+                    profile_name,
+                    ad_url,
+                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()
 
     async def close(self) -> None:
         if hasattr(self._transport, "_client"):

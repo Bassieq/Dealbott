@@ -11,6 +11,7 @@ from .models.search import Search
 from .profiles.manager import ProfileManager
 from .profiles.models import Profile
 from .services.deal_scorer import DealScorer
+from .services.market_intelligence import MarketIntelligenceEngine
 from .services.market_analyzer import MarketAnalyzer
 from .services.scheduler import Scheduler
 from .services.search_manager import SearchManager
@@ -27,6 +28,7 @@ class DealBotApp:
         search_manager: SearchManager | None = None,
         engine: MarktplaatsEngine | None = None,
         market_analyzer: MarketAnalyzer | None = None,
+        market_intelligence: MarketIntelligenceEngine | None = None,
         deal_scorer: DealScorer | None = None,
         notifier: TelegramNotifier | None = None,
         scheduler: Scheduler | None = None,
@@ -38,12 +40,17 @@ class DealBotApp:
             log_file=self.settings.log_file,
         ).get_logger()
         self.database = DatabaseManager(self.settings.database_path)
+        if profile_manager is not None:
+            self.database = profile_manager._database_manager
         self.profile_manager = profile_manager or ProfileManager(self.database)
         self.search_manager = search_manager or SearchManager(self.database)
         self.engine = engine or MarktplaatsEngine()
         self.deal_scorer = deal_scorer or DealScorer(self.database)
         self.market_analyzer = market_analyzer or MarketAnalyzer(
             self.database, self.deal_scorer
+        )
+        self.market_intelligence = market_intelligence or MarketIntelligenceEngine(
+            self.database
         )
         self.notifier = notifier or TelegramNotifier(
             self.settings, database_manager=self.database
@@ -64,6 +71,7 @@ class DealBotApp:
         self.search_manager._database_manager = self.database
         self.deal_scorer._database_manager = self.database
         self.market_analyzer._database_manager = self.database
+        self.market_intelligence._database_manager = self.database
         self.notifier._database_manager = self.database
         demo_profile = self.profile_manager.get("demo")
         if demo_profile is not None and demo_profile.minimum_deal_score > 30:
@@ -75,7 +83,7 @@ class DealBotApp:
                 previous_threshold,
                 demo_profile.minimum_deal_score,
             )
-        self._profiles_loaded = self.profile_manager.list_enabled()
+        self._profiles_loaded = self.profile_manager.list_active()
         self.logger.info("DealBot initialized")
         self.initialized = True
 
@@ -92,7 +100,7 @@ class DealBotApp:
 
     async def test_once(self) -> dict[str, Any]:
         self.initialize()
-        profiles = self.profile_manager.list_enabled()
+        profiles = self.profile_manager.list_active()
         if not profiles:
             return {"status": "ok", "profiles": 0}
         return await self._run_profile_job(profiles[0])
@@ -101,7 +109,7 @@ class DealBotApp:
         self.initialize()
         return {
             "status": "ok",
-            "profiles": len(self.profile_manager.list_enabled()),
+            "profiles": len(self.profile_manager.list_active()),
             "database": str(self.database.db_path),
             "engine": self.engine.__class__.__name__,
             "notifier_configured": bool(
@@ -115,7 +123,9 @@ class DealBotApp:
             self.profile_manager, job_runner=self._run_profile_job
         )
         self.logger.info("✓ Scheduler started")
-        await self.scheduler.start()
+        if not self._profiles_loaded:
+            self._profiles_loaded = self.profile_manager.list_active()
+        await self.scheduler.start(profiles=self._profiles_loaded)
         self.logger.info("Monitoring...")
         try:
             await self._shutdown_event.wait()
@@ -130,7 +140,12 @@ class DealBotApp:
             search = Search(
                 query=profile.search_query,
                 location=(
-                    profile.allowed_locations[0] if profile.allowed_locations else None
+                    profile.location
+                    or (
+                        profile.allowed_locations[0]
+                        if profile.allowed_locations
+                        else None
+                    )
                 ),
                 max_results=10,
             )
@@ -140,24 +155,51 @@ class DealBotApp:
             if search_record.id is not None:
                 await self.search_manager.record_discovered_ads(search_record.id, ads)
             stats = await self.market_analyzer.analyze_query(profile.search_query, ads)
+            _, fair_values = self.market_intelligence.analyze_profile(profile, ads)
             notified = 0
             for ad in ads:
+                fair_value = fair_values.get(ad.url)
+                fair_value_payload: dict[str, object] = {}
+                percentage_below_market = "N/A"
+                if fair_value is not None:
+                    fair_value_payload = {
+                        "value": fair_value.fair_market_value,
+                        "confidence": fair_value.confidence,
+                        "percentage_under_market_value": fair_value.percentage_under_market_value,
+                    }
+                    if fair_value.percentage_under_market_value is not None:
+                        percentage_below_market = f"{max(0, int(round(fair_value.percentage_under_market_value)))}%"
                 context = {
                     "similar_prices": (
-                        [stats.average_price] if stats.average_price is not None else []
+                        [fair_value.fair_market_value]
+                        if fair_value is not None
+                        and fair_value.fair_market_value is not None
+                        else (
+                            [stats.average_price]
+                            if stats.average_price is not None
+                            else []
+                        )
                     ),
+                    "fair_market_value": fair_value_payload,
                     "age_days": 1,
                     "image_count": 0,
                     "seller_reputation": 4.7,
                     "location": (
-                        profile.allowed_locations[0]
-                        if profile.allowed_locations
-                        else None
+                        profile.location
+                        or (
+                            profile.allowed_locations[0]
+                            if profile.allowed_locations
+                            else None
+                        )
                     ),
                     "percentage_below_market": (
-                        f"{max(0, int(round((stats.average_price - (ad.price or 0)) / max(stats.average_price, 1) * 100))) }%"
-                        if stats.average_price is not None and ad.price is not None
-                        else "N/A"
+                        percentage_below_market
+                        if fair_value is not None
+                        else (
+                            f"{max(0, int(round((stats.average_price - (ad.price or 0)) / max(stats.average_price, 1) * 100)))}%"
+                            if stats.average_price is not None and ad.price is not None
+                            else "N/A"
+                        )
                     ),
                 }
                 score = self.deal_scorer.score_ad(ad, context)
@@ -170,9 +212,12 @@ class DealBotApp:
                 )
                 market_context = {
                     "location": (
-                        profile.allowed_locations[0]
-                        if profile.allowed_locations
-                        else None
+                        profile.location
+                        or (
+                            profile.allowed_locations[0]
+                            if profile.allowed_locations
+                            else None
+                        )
                     ),
                     "percentage_below_market": context["percentage_below_market"],
                     "first_image": "",

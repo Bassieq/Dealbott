@@ -116,11 +116,28 @@ class DealScorer:
             rule_name = type(rule).__name__
             breakdown[rule_name] = rule.score(ad, context)
         weighted_score = int(sum(breakdown.values()) / len(breakdown))
+        confidence_penalty = self._market_confidence_penalty(context)
+        if confidence_penalty > 0:
+            breakdown["MarketConfidencePenalty"] = -confidence_penalty
+            weighted_score -= confidence_penalty
         return DealScore(
             advertisement_id=ad.url,
             score=min(100, max(0, weighted_score)),
             breakdown=breakdown,
         )
+
+    def _market_confidence_penalty(self, context: dict[str, object] | None) -> int:
+        if not context:
+            return 0
+        payload = context.get("fair_market_value")
+        if not isinstance(payload, dict):
+            return 0
+        confidence = payload.get("confidence")
+        if not isinstance(confidence, (int, float)):
+            return 0
+        if confidence >= 60:
+            return 0
+        return min(30, int((60 - confidence) * 0.6))
 
     def persist_score(self, score: DealScore) -> None:
         with self._database_manager.get_connection() as connection:

@@ -9,6 +9,12 @@ class MigrationManager:
 
     def apply(self) -> None:
         self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS profiles (
+                name TEXT PRIMARY KEY,
+                payload TEXT NOT NULL
+            )
+            """)
+        self._connection.execute("""
             CREATE TABLE IF NOT EXISTS searches (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 query TEXT NOT NULL,
@@ -25,6 +31,52 @@ class MigrationManager:
                 url TEXT NOT NULL,
                 price REAL,
                 description TEXT
+            )
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS market_observations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                profile_name TEXT NOT NULL,
+                normalized_product_name TEXT NOT NULL,
+                ad_url TEXT NOT NULL,
+                title TEXT NOT NULL,
+                price REAL,
+                observed_at TEXT NOT NULL
+            )
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_market_observations_profile_name
+            ON market_observations(profile_name)
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_market_observations_profile_normalized
+            ON market_observations(profile_name, normalized_product_name)
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS market_intelligence_stats (
+                profile_name TEXT NOT NULL,
+                normalized_product_name TEXT NOT NULL,
+                sample_size INTEGER NOT NULL,
+                average_price REAL,
+                median_price REAL,
+                standard_deviation REAL,
+                lowest_price REAL,
+                highest_price REAL,
+                trend_7d REAL NOT NULL,
+                trend_30d REAL NOT NULL,
+                trend_all_time REAL NOT NULL,
+                fair_market_value REAL,
+                confidence REAL NOT NULL,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY(profile_name, normalized_product_name)
+            )
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS notified_ads (
+                profile_name TEXT NOT NULL,
+                ad_url TEXT NOT NULL,
+                notified_at TEXT NOT NULL,
+                PRIMARY KEY(profile_name, ad_url)
             )
             """)
         self._connection.commit()
