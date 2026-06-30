@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import os
 from typing import Any, Protocol
 
@@ -40,21 +39,7 @@ class TelegramNotifier:
         self._config = config or Config()
         self._transport = transport or HttpxTelegramTransport()
         self._database_manager = database_manager or DatabaseManager()
-        self._database_manager.initialize()
         self._logger = Logger(name="dealbot.telegram").get_logger()
-        self._ensure_notification_state_table()
-
-    def _ensure_notification_state_table(self) -> None:
-        with self._database_manager.get_connection() as connection:
-            connection.execute("""
-                CREATE TABLE IF NOT EXISTS notification_state (
-                    profile_name TEXT NOT NULL,
-                    ad_url TEXT NOT NULL,
-                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (profile_name, ad_url)
-                )
-                """)
-            connection.commit()
 
     @property
     def bot_token(self) -> str | None:
@@ -73,6 +58,9 @@ class TelegramNotifier:
         if not token:
             raise ValueError("Telegram bot token is not configured")
         return f"https://api.telegram.org/bot{token}/sendMessage"
+
+    def _build_safe_url(self) -> str:
+        return "https://api.telegram.org/bot<redacted>/sendMessage"
 
     def _build_message(
         self,
@@ -110,94 +98,34 @@ class TelegramNotifier:
         score: DealScore,
         market_context: dict[str, Any] | None = None,
     ) -> bool:
-        self._logger.info(
-            "notify() called for ad '%s' (url=%s, price=%s, score=%s)",
-            ad.title,
-            ad.url,
-            ad.price,
-            score.score,
-        )
-        if not self.bot_token or not self.chat_id:
-            self._logger.warning(
-                "Telegram credentials are not configured. bot_token=%s, chat_id=%s",
-                bool(self.bot_token),
-                bool(self.chat_id),
-            )
-            return False
-        self._logger.debug("Telegram credentials OK")
-        if self._is_duplicate(profile, ad):
-            self._logger.info(
-                "Skipping duplicate notification for %s (profile=%s)",
-                ad.url,
-                profile.name,
-            )
-            return False
-        self._logger.debug("Ad is not a duplicate")
-        if score.score < profile.minimum_deal_score:
-            self._logger.info(
-                "Skipping notification for %s because score %s is below threshold %s",
-                ad.url,
-                score.score,
-                profile.minimum_deal_score,
-            )
-            self._mark_state(profile, ad)
-            return False
-        self._logger.debug("Ad passed score threshold")
-        message = self._build_message(ad, profile, score, market_context)
-        self._logger.debug("Built message: %s", message)
-        payload = {"chat_id": self.chat_id, "text": message, "parse_mode": "Markdown"}
-        self._logger.debug("Payload: %s", payload)
-        for attempt in range(3):
-            try:
-                url = self._build_url()
-                self._logger.debug("Sending to Telegram API: %s", url)
-                response = await self._transport.post(url, payload, timeout=10.0)
-                self._logger.info("Telegram response status: %s", response.status_code)
-                self._logger.info("Telegram response body: %s", response.text)
-                response.raise_for_status()
-                self._logger.info(
-                    "Telegram notification sent successfully for ad '%s'",
-                    ad.title,
-                )
-                self._mark_state(profile, ad)
-                return True
-            except Exception as exc:
-                self._logger.warning(
-                    "Telegram attempt %s failed for %s: %s",
-                    attempt + 1,
-                    ad.url,
-                    exc,
-                )
-                if attempt == 2:
-                    self._logger.error("All 3 Telegram attempts failed for %s", ad.url)
-                    return False
-                await asyncio.sleep(1)
-        self._logger.error("Telegram notification failed for %s", ad.url)
-        return False
+        del ad, profile, score, market_context
 
-    def _is_duplicate(self, profile: Profile, ad: Ad) -> bool:
-        with self._database_manager.get_connection() as connection:
-            row = connection.execute(
-                """
-                SELECT 1
-                FROM notification_state
-                WHERE profile_name = ? AND ad_url = ?
-                LIMIT 1
-                """,
-                (profile.name, ad.url),
-            ).fetchone()
-        return row is not None
+        token = self.bot_token
+        chat_id = self.chat_id
 
-    def _mark_state(self, profile: Profile, ad: Ad) -> None:
-        with self._database_manager.get_connection() as connection:
-            connection.execute(
-                """
-                INSERT OR IGNORE INTO notification_state(profile_name, ad_url)
-                VALUES(?, ?)
-                """,
-                (profile.name, ad.url),
+        self._logger.info("bot token detected: %s", bool(token))
+        self._logger.info("chat id detected: %s", bool(chat_id))
+
+        if not token or not chat_id:
+            raise RuntimeError(
+                "Telegram credentials missing: both bot token and chat id are required"
             )
-            connection.commit()
+
+        url = self._build_url()
+        safe_url = self._build_safe_url()
+        payload = {"chat_id": chat_id, "text": "DealBot test message"}
+
+        self._logger.info("HTTP request URL: %s", safe_url)
+        response = await self._transport.post(url, payload, timeout=10.0)
+        self._logger.info("HTTP status code: %s", response.status_code)
+        self._logger.info("Telegram response body: %s", response.text)
+
+        response.raise_for_status()
+        body = response.json()
+        if not isinstance(body, dict) or body.get("ok") is not True:
+            raise RuntimeError(f"Telegram rejected request: {response.text}")
+
+        return True
 
     async def close(self) -> None:
         if hasattr(self._transport, "_client"):
