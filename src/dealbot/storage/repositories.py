@@ -23,8 +23,16 @@ class AdvertisementRecord:
     external_id: str
     title: str
     url: str
+    ad_identifier: str | None = None
     price: float | None = None
     description: str | None = None
+    seller: str | None = None
+    image: str | None = None
+    posting_date: str | None = None
+    first_seen_at: str | None = None
+    last_seen_at: str | None = None
+    status: str = "active"
+    fingerprint: str | None = None
     id: int | None = None
 
 
@@ -118,15 +126,37 @@ class AdvertisementRepository:
         with self._connection_provider.get_connection() as connection:
             cursor = connection.execute(
                 """
-                INSERT OR IGNORE INTO advertisements (external_id, title, url, price, description)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT OR IGNORE INTO advertisements (
+                    external_id,
+                    title,
+                    url,
+                    ad_identifier,
+                    price,
+                    description,
+                    seller,
+                    image,
+                    posting_date,
+                    first_seen_at,
+                    last_seen_at,
+                    status,
+                    fingerprint
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.external_id,
                     record.title,
                     record.url,
+                    record.ad_identifier,
                     record.price,
                     record.description,
+                    record.seller,
+                    record.image,
+                    record.posting_date,
+                    record.first_seen_at,
+                    record.last_seen_at,
+                    record.status,
+                    record.fingerprint,
                 ),
             )
             connection.commit()
@@ -147,17 +177,41 @@ class AdvertisementRepository:
 
     def list(self) -> list[AdvertisementRecord]:
         with self._connection_provider.get_connection() as connection:
-            rows = connection.execute(
-                "SELECT id, external_id, title, url, price, description FROM advertisements ORDER BY id"
-            ).fetchall()
+            rows = connection.execute("""
+                SELECT
+                    id,
+                    external_id,
+                    title,
+                    url,
+                    ad_identifier,
+                    price,
+                    description,
+                    seller,
+                    image,
+                    posting_date,
+                    first_seen_at,
+                    last_seen_at,
+                    status,
+                    fingerprint
+                FROM advertisements
+                ORDER BY id
+                """).fetchall()
             return [
                 AdvertisementRecord(
                     id=row[0],
                     external_id=row[1],
                     title=row[2],
                     url=row[3],
-                    price=row[4],
-                    description=row[5],
+                    ad_identifier=row[4],
+                    price=row[5],
+                    description=row[6],
+                    seller=row[7],
+                    image=row[8],
+                    posting_date=row[9],
+                    first_seen_at=row[10],
+                    last_seen_at=row[11],
+                    status=row[12],
+                    fingerprint=row[13],
                 )
                 for row in rows
             ]

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import sqlite3
+import time
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from ..models.ad import Ad
@@ -77,20 +81,313 @@ class SearchManager:
             discovered.append(ad)
         return discovered
 
+    async def synchronize_profile_ads(
+        self, profile_name: str, advertisements: list[Ad]
+    ) -> SearchSyncResult:
+        started = time.monotonic()
+        now_iso = datetime.now(UTC).replace(microsecond=0).isoformat()
+        seen_ids: set[int] = set()
+        new_ads: list[Ad] = []
+        duplicates = 0
+        edited = 0
+
+        with self._database_manager.get_connection() as connection:
+            for ad in advertisements:
+                self._record_ad_event(ad.url, "discovered_total", connection)
+                sold_detected = self._is_sold(ad)
+                status = "sold" if sold_detected else "active"
+                fingerprint = self._fingerprint(ad)
+
+                row = self._find_existing_row(connection, ad)
+                if row is None:
+                    cursor = connection.execute(
+                        """
+                        INSERT INTO advertisements (
+                            external_id,
+                            title,
+                            url,
+                            ad_identifier,
+                            price,
+                            description,
+                            seller,
+                            image,
+                            posting_date,
+                            first_seen_at,
+                            last_seen_at,
+                            status,
+                            fingerprint
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            ad.url,
+                            ad.title,
+                            ad.url,
+                            ad.advertisement_id,
+                            ad.price,
+                            ad.description,
+                            ad.seller,
+                            ad.image,
+                            ad.posting_date,
+                            now_iso,
+                            now_iso,
+                            status,
+                            fingerprint,
+                        ),
+                    )
+                    lastrowid = cursor.lastrowid
+                    if lastrowid is None:
+                        raise RuntimeError("Failed to persist advertisement")
+                    ad_id = int(lastrowid)
+                    new_ads.append(ad)
+                    self._record_ad_event(ad.url, "discovered_new", connection)
+                    if sold_detected:
+                        self._record_ad_event(ad.url, "sold_detected", connection)
+                else:
+                    ad_id = int(row["id"])
+                    duplicates += 1
+                    self._record_ad_event(ad.url, "duplicate_skipped", connection)
+                    if (row["fingerprint"] or "") != fingerprint:
+                        edited += 1
+                        self._record_ad_event(ad.url, "edited", connection)
+                    connection.execute(
+                        """
+                        UPDATE advertisements
+                        SET
+                            external_id = ?,
+                            title = ?,
+                            url = ?,
+                            ad_identifier = ?,
+                            price = ?,
+                            description = ?,
+                            seller = ?,
+                            image = ?,
+                            posting_date = ?,
+                            last_seen_at = ?,
+                            status = ?,
+                            fingerprint = ?
+                        WHERE id = ?
+                        """,
+                        (
+                            ad.url,
+                            ad.title,
+                            ad.url,
+                            ad.advertisement_id,
+                            ad.price,
+                            ad.description,
+                            ad.seller,
+                            ad.image,
+                            ad.posting_date,
+                            now_iso,
+                            status,
+                            fingerprint,
+                            ad_id,
+                        ),
+                    )
+                    if sold_detected and (row["status"] or "active") != "sold":
+                        self._record_ad_event(ad.url, "sold_detected", connection)
+
+                connection.execute(
+                    """
+                    INSERT INTO profile_advertisements (
+                        profile_name,
+                        advertisement_id,
+                        first_seen_at,
+                        last_seen_at,
+                        status
+                    ) VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(profile_name, advertisement_id) DO UPDATE SET
+                        last_seen_at = excluded.last_seen_at,
+                        status = excluded.status
+                    """,
+                    (profile_name, ad_id, now_iso, now_iso, status),
+                )
+                seen_ids.add(ad_id)
+
+            removed_rows = connection.execute(
+                """
+                SELECT pa.advertisement_id, a.url
+                FROM profile_advertisements pa
+                JOIN advertisements a ON a.id = pa.advertisement_id
+                WHERE pa.profile_name = ?
+                  AND pa.status = 'active'
+                """,
+                (profile_name,),
+            ).fetchall()
+
+            removed_count = 0
+            for row in removed_rows:
+                if int(row["advertisement_id"]) in seen_ids:
+                    continue
+                removed_count += 1
+                connection.execute(
+                    """
+                    UPDATE profile_advertisements
+                    SET status = 'removed'
+                    WHERE profile_name = ? AND advertisement_id = ?
+                    """,
+                    (profile_name, row["advertisement_id"]),
+                )
+                connection.execute(
+                    """
+                    UPDATE advertisements
+                    SET status = 'removed'
+                    WHERE id = ?
+                    """,
+                    (row["advertisement_id"],),
+                )
+                self._record_ad_event(str(row["url"]), "removed", connection)
+
+            connection.commit()
+
+        total_ads = len(advertisements)
+        duration_seconds = time.monotonic() - started
+        duplicate_rate = (duplicates / total_ads) if total_ads > 0 else 0.0
+        new_ads_per_hour = self._new_ads_last_hour()
+
+        self._set_metric(
+            "search_average_duration_seconds",
+            self._rolling_average("search_average_duration_seconds", duration_seconds),
+        )
+        self._set_metric("search_duplicate_rate", duplicate_rate)
+        self._set_metric("search_new_ads_per_hour", float(new_ads_per_hour))
+
+        return SearchSyncResult(
+            total_ads=total_ads,
+            new_ads=new_ads,
+            duplicates=duplicates,
+            edited=edited,
+            removed=removed_count,
+            duration_seconds=duration_seconds,
+        )
+
     async def mark_last_seen_ad(self, search_id: int, advertisement_id: str) -> None:
         await self.update_search(search_id, last_seen_ad_id=advertisement_id)
 
-    def _record_ad_event(self, ad_url: str, event_type: str) -> None:
-        with self._database_manager.get_connection() as connection:
+    def _record_ad_event(
+        self,
+        ad_url: str,
+        event_type: str,
+        connection: sqlite3.Connection | None = None,
+    ) -> None:
+        created_at = datetime.now(UTC).replace(microsecond=0).isoformat()
+        if connection is not None:
             connection.execute(
                 """
                 INSERT INTO advertisement_events (ad_url, event_type, created_at)
                 VALUES (?, ?, ?)
                 """,
+                (ad_url, event_type, created_at),
+            )
+            return
+        with self._database_manager.get_connection() as db_connection:
+            db_connection.execute(
+                """
+                INSERT INTO advertisement_events (ad_url, event_type, created_at)
+                VALUES (?, ?, ?)
+                """,
+                (ad_url, event_type, created_at),
+            )
+            db_connection.commit()
+
+    def _find_existing_row(self, connection: sqlite3.Connection, ad: Ad):
+        row = connection.execute(
+            "SELECT * FROM advertisements WHERE url = ? OR external_id = ? LIMIT 1",
+            (ad.url, ad.url),
+        ).fetchone()
+        if row is not None:
+            return row
+
+        if ad.advertisement_id:
+            row = connection.execute(
+                "SELECT * FROM advertisements WHERE ad_identifier = ? LIMIT 1",
+                (ad.advertisement_id,),
+            ).fetchone()
+            if row is not None:
+                return row
+
+        seller = (ad.seller or "").strip()
+        if seller and ad.price is not None:
+            row = connection.execute(
+                """
+                SELECT *
+                FROM advertisements
+                WHERE title = ?
+                  AND COALESCE(seller, '') = ?
+                  AND price = ?
+                LIMIT 1
+                """,
+                (ad.title, seller, ad.price),
+            ).fetchone()
+            if row is not None:
+                return row
+
+        return None
+
+    def _fingerprint(self, ad: Ad) -> str:
+        payload = "|".join(
+            [
+                ad.title or "",
+                ad.url or "",
+                ad.advertisement_id or "",
+                ad.seller or "",
+                str(ad.price) if ad.price is not None else "",
+                ad.description or "",
+                ad.image or "",
+            ]
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    def _is_sold(self, ad: Ad) -> bool:
+        text = f"{ad.title or ''} {ad.description or ''}".lower()
+        return "verkocht" in text or "sold" in text
+
+    def _set_metric(self, key: str, value: float) -> None:
+        with self._database_manager.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO runtime_metrics(key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value=excluded.value,
+                    updated_at=excluded.updated_at
+                """,
                 (
-                    ad_url,
-                    event_type,
+                    key,
+                    value,
                     datetime.now(UTC).replace(microsecond=0).isoformat(),
                 ),
             )
             connection.commit()
+
+    def _rolling_average(self, key: str, new_value: float) -> float:
+        with self._database_manager.get_connection() as connection:
+            row = connection.execute(
+                "SELECT value FROM runtime_metrics WHERE key = ?",
+                (key,),
+            ).fetchone()
+        if row is None:
+            return new_value
+        current = float(row["value"])
+        return (current * 0.8) + (new_value * 0.2)
+
+    def _new_ads_last_hour(self) -> int:
+        with self._database_manager.get_connection() as connection:
+            row = connection.execute("""
+                SELECT COUNT(*) AS total
+                FROM advertisement_events
+                WHERE event_type = 'discovered_new'
+                  AND created_at >= datetime('now', '-1 hour')
+                """).fetchone()
+        if row is None:
+            return 0
+        return int(row["total"])
+
+
+@dataclass(slots=True)
+class SearchSyncResult:
+    total_ads: int
+    new_ads: list[Ad]
+    duplicates: int
+    edited: int
+    removed: int
+    duration_seconds: float

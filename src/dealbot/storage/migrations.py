@@ -33,6 +33,23 @@ class MigrationManager:
                 description TEXT
             )
             """)
+        self._ensure_column("advertisements", "ad_identifier", "TEXT")
+        self._ensure_column("advertisements", "seller", "TEXT")
+        self._ensure_column("advertisements", "image", "TEXT")
+        self._ensure_column("advertisements", "posting_date", "TEXT")
+        self._ensure_column("advertisements", "first_seen_at", "TEXT")
+        self._ensure_column("advertisements", "last_seen_at", "TEXT")
+        self._ensure_column("advertisements", "last_notified_at", "TEXT")
+        self._ensure_column("advertisements", "status", "TEXT DEFAULT 'active'")
+        self._ensure_column("advertisements", "fingerprint", "TEXT")
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_advertisements_ad_identifier
+            ON advertisements(ad_identifier)
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_advertisements_title_seller_price
+            ON advertisements(title, seller, price)
+            """)
         self._connection.execute("""
             CREATE TABLE IF NOT EXISTS market_observations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +106,7 @@ class MigrationManager:
                 created_at TEXT NOT NULL
             )
             """)
+        self._ensure_column("notification_history", "delay_seconds", "REAL")
         self._connection.execute("""
             CREATE TABLE IF NOT EXISTS scheduler_workers (
                 profile_name TEXT PRIMARY KEY,
@@ -147,6 +165,21 @@ class MigrationManager:
                 ads_would_notify INTEGER NOT NULL,
                 created_at TEXT NOT NULL
             )
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS profile_advertisements (
+                profile_name TEXT NOT NULL,
+                advertisement_id INTEGER NOT NULL,
+                first_seen_at TEXT NOT NULL,
+                last_seen_at TEXT NOT NULL,
+                status TEXT NOT NULL,
+                PRIMARY KEY(profile_name, advertisement_id),
+                FOREIGN KEY(advertisement_id) REFERENCES advertisements(id)
+            )
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_profile_ads_profile_status
+            ON profile_advertisements(profile_name, status)
             """)
         self._connection.commit()
 

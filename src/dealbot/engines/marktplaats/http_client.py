@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import sqlite3
 import time
 from datetime import UTC, datetime
@@ -88,6 +89,7 @@ class AsyncHttpClient:
                     error=str(exc),
                 )
                 self._increment_metric("marktplaats_retry_count", 1)
+                self._increment_metric("marktplaats_failed_requests", 1)
                 if attempt >= self.retry_attempts:
                     self._logger.error(
                         "HTTP request failed after %s attempts: %s",
@@ -203,8 +205,10 @@ class AsyncHttpClient:
         now = time.monotonic()
         last_request_at = self._last_request_per_host.get(host, 0.0)
         elapsed = now - last_request_at
-        if last_request_at and elapsed < self.rate_limit_delay:
-            await asyncio.sleep(self.rate_limit_delay - elapsed)
+        jitter = random.uniform(0, max(0.0, self.rate_limit_delay * 0.25))
+        wait_time = max(0.0, self.rate_limit_delay - elapsed) + jitter
+        if wait_time > 0:
+            await asyncio.sleep(wait_time)
         self._last_request_per_host[host] = time.monotonic()
 
     async def get_json(self, url: str, *, headers: dict[str, str] | None = None) -> Any:

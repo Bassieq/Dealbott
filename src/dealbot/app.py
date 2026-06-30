@@ -127,7 +127,7 @@ class DealBotApp:
             return {"status": "ok", "profiles": 0}
         return await self._run_profile_job(profiles[0])
 
-    async def profile_test(self, profile_name: str) -> dict[str, int | str]:
+    async def profile_test(self, profile_name: str) -> dict[str, int | str | float]:
         self.initialize()
         profile = self.profile_manager.get(profile_name)
         if profile is None:
@@ -145,7 +145,9 @@ class DealBotApp:
             condition=profile.condition,
             max_results=50,
         )
+        started = time.monotonic()
         ads = await self.engine.search(search)
+        sync = await self.search_manager.synchronize_profile_ads(profile.name, ads)
         filtered_ads = self._apply_profile_filters(profile, ads)
         threshold = profile.effective_minimum_score()
         notify_candidates = 0
@@ -183,8 +185,12 @@ class DealBotApp:
 
         return {
             "profile": profile.name,
+            "search_duration_seconds": round(time.monotonic() - started, 3),
             "ads_found": len(ads),
+            "new_ads": len(sync.new_ads),
+            "duplicates": sync.duplicates,
             "ads_after_filters": len(filtered_ads),
+            "filtered": max(0, len(ads) - len(filtered_ads)),
             "ads_would_notify": notify_candidates,
         }
 
@@ -315,6 +321,16 @@ class DealBotApp:
                     request_hour_row["total"] if request_hour_row is not None else 0
                 ),
                 "retry_count": int(self._read_metric("marktplaats_retry_count") or 0),
+                "failed_requests": int(
+                    self._read_metric("marktplaats_failed_requests") or 0
+                ),
+                "average_search_duration_seconds": (
+                    self._read_metric("search_average_duration_seconds") or 0.0
+                ),
+                "new_ads_per_hour": int(
+                    self._read_metric("search_new_ads_per_hour") or 0
+                ),
+                "duplicate_rate": self._read_metric("search_duplicate_rate") or 0.0,
             },
             "advertisements": {
                 "total_discovered_today": int(
@@ -371,6 +387,9 @@ class DealBotApp:
                 "open_tasks": system["open_tasks"],
                 "error_count": error_count,
                 "health_status": health_status,
+                "average_notification_delay_seconds": (
+                    self._read_metric("average_notification_delay_seconds") or 0.0
+                ),
             },
             "metrics": metrics_payload,
         }
@@ -405,6 +424,10 @@ class DealBotApp:
             f"- Average response time: {snapshot['marktplaats']['average_response_time_ms']:.2f}ms\n"
             f"- Requests/hour: {snapshot['marktplaats']['requests_per_hour']}\n"
             f"- Retry count: {snapshot['marktplaats']['retry_count']}\n\n"
+            f"- Failed requests: {snapshot['marktplaats']['failed_requests']}\n"
+            f"- Average search duration: {snapshot['marktplaats']['average_search_duration_seconds']:.3f}s\n"
+            f"- New ads/hour: {snapshot['marktplaats']['new_ads_per_hour']}\n"
+            f"- Duplicate rate: {snapshot['marktplaats']['duplicate_rate']:.3f}\n\n"
             "Advertisements:\n"
             f"- Total discovered today: {snapshot['advertisements']['total_discovered_today']}\n"
             f"- New today: {snapshot['advertisements']['new_today']}\n"
@@ -501,18 +524,13 @@ class DealBotApp:
                 max_results=10,
             )
             search_record = await self.search_manager.add_search(search)
+            started = time.monotonic()
+            self.logger.info("Search started for profile %s", profile.name)
             ads = await self.engine.search(search)
+            sync = await self.search_manager.synchronize_profile_ads(profile.name, ads)
             self.logger.info("Discovered %s ads for %s", len(ads), profile.name)
             self._increment_metric("ads_found", len(ads))
             filtered_ads = self._apply_profile_filters(profile, ads)
-            self.logger.info(
-                "Filtered %s/%s ads for profile %s",
-                len(filtered_ads),
-                len(ads),
-                profile.name,
-            )
-            if search_record.id is not None:
-                await self.search_manager.record_discovered_ads(search_record.id, ads)
             stats = await self.market_analyzer.analyze_query(
                 profile.effective_query(), filtered_ads
             )
@@ -598,7 +616,26 @@ class DealBotApp:
                         await self.search_manager.mark_last_seen_ad(
                             search_record.id, ad.url
                         )
-            return {"profile": profile.name, "ads": len(ads), "notified": notified}
+            duration = time.monotonic() - started
+            self.logger.info(
+                "Search finished profile=%s found=%s new=%s duplicates=%s filtered=%s notifications=%s duration=%.3fs",
+                profile.name,
+                sync.total_ads,
+                len(sync.new_ads),
+                sync.duplicates,
+                max(0, len(ads) - len(filtered_ads)),
+                notified,
+                duration,
+            )
+            return {
+                "profile": profile.name,
+                "ads": len(ads),
+                "new_ads": len(sync.new_ads),
+                "duplicates": sync.duplicates,
+                "filtered": max(0, len(ads) - len(filtered_ads)),
+                "notified": notified,
+                "duration_seconds": round(duration, 3),
+            }
         except Exception as exc:
             self._increment_metric("errors", 1)
             self.logger.exception("Profile %s failed", profile.name)
@@ -1041,12 +1078,12 @@ def main(argv: list[str] | None = None) -> None:
                 )
         elif args.profile_command == "test":
             result = asyncio.run(app.profile_test(args.name))
-            print(f"Ads found: {result['ads_found']}")
-            print(f"Ads after filters: {result['ads_after_filters']}")
-            print(
-                "Ads that would generate notifications: "
-                f"{result['ads_would_notify']}"
-            )
+            print(f"Search duration: {result['search_duration_seconds']}s")
+            print(f"Advertisements found: {result['ads_found']}")
+            print(f"New advertisements: {result['new_ads']}")
+            print(f"Duplicates: {result['duplicates']}")
+            print(f"Filtered: {result['filtered']}")
+            print(f"Notifications: {result['ads_would_notify']}")
         else:
             profile_parser.print_help()
     else:

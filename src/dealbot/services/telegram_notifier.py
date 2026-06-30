@@ -181,6 +181,7 @@ class TelegramNotifier:
 
         response = await self._post_with_retry(url, payload)
 
+        self._update_notification_delay_metric(ad.url)
         self._mark_notified(profile.name, ad.url)
         self._record_history(profile.name, ad.url, status="sent", detail="ok")
 
@@ -239,6 +240,7 @@ class TelegramNotifier:
         return row is not None
 
     def _mark_notified(self, profile_name: str, ad_url: str) -> None:
+        now_iso = datetime.now(UTC).replace(microsecond=0).isoformat()
         with self._database_manager.get_connection() as connection:
             connection.execute(
                 """
@@ -248,8 +250,12 @@ class TelegramNotifier:
                 (
                     profile_name,
                     ad_url,
-                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                    now_iso,
                 ),
+            )
+            connection.execute(
+                "UPDATE advertisements SET last_notified_at = ? WHERE url = ?",
+                (now_iso, ad_url),
             )
             connection.commit()
 
@@ -268,6 +274,49 @@ class TelegramNotifier:
                     status,
                     detail,
                     datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()
+
+    def _update_notification_delay_metric(self, ad_url: str) -> None:
+        now = datetime.now(UTC)
+        with self._database_manager.get_connection() as connection:
+            row = connection.execute(
+                "SELECT first_seen_at FROM advertisements WHERE url = ?",
+                (ad_url,),
+            ).fetchone()
+            if row is None or row["first_seen_at"] is None:
+                return
+            try:
+                first_seen = datetime.fromisoformat(row["first_seen_at"])
+            except ValueError:
+                return
+            if first_seen.tzinfo is None:
+                first_seen = first_seen.replace(tzinfo=UTC)
+            delay_seconds = max(0.0, (now - first_seen.astimezone(UTC)).total_seconds())
+
+            metric_row = connection.execute(
+                "SELECT value FROM runtime_metrics WHERE key = ?",
+                ("average_notification_delay_seconds",),
+            ).fetchone()
+            if metric_row is None:
+                updated_value = delay_seconds
+            else:
+                current = float(metric_row["value"])
+                updated_value = (current * 0.8) + (delay_seconds * 0.2)
+
+            connection.execute(
+                """
+                INSERT INTO runtime_metrics(key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value=excluded.value,
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    "average_notification_delay_seconds",
+                    updated_value,
+                    now.replace(microsecond=0).isoformat(),
                 ),
             )
             connection.commit()

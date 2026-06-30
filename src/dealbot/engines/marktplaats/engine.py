@@ -98,6 +98,7 @@ class MarktplaatsEngine(BaseEngine):
                     Ad(
                         title=title,
                         url=url,
+                        advertisement_id=self._extract_advertisement_id(url),
                         price=price,
                         location=location,
                         image=image,
@@ -116,8 +117,26 @@ class MarktplaatsEngine(BaseEngine):
                 continue
             if not href.startswith("http"):
                 href = f"https://www.marktplaats.nl{href}"
-            ads.append(Ad(title=title, url=href))
+            ads.append(
+                Ad(
+                    title=title,
+                    url=href,
+                    advertisement_id=self._extract_advertisement_id(href),
+                )
+            )
         return ads
+
+    def _extract_advertisement_id(self, url: str) -> str | None:
+        patterns = [
+            r"/v/[^/]+/(\d+)",
+            r"/(\d+)(?:\?|$)",
+            r"[?&]adId=(\d+)",
+        ]
+        for pattern in patterns:
+            match = re.search(pattern, url)
+            if match is not None:
+                return match.group(1)
+        return None
 
     def _extract_price(self, article: Tag | BeautifulSoup) -> float | None:
         for candidate in article.find_all(string=True):

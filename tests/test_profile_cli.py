@@ -74,6 +74,31 @@ def test_profile_cli_create_list_enable_disable_delete(tmp_path: Path, capsys) -
     assert "Deleted profile: phones" in delete_output
 
 
+def test_profile_cli_test_prints_production_counters(capsys, monkeypatch) -> None:
+    async def fake_profile_test(self, profile_name: str):
+        assert profile_name == "phones"
+        return {
+            "search_duration_seconds": 1.234,
+            "ads_found": 10,
+            "new_ads": 4,
+            "duplicates": 3,
+            "filtered": 2,
+            "ads_after_filters": 8,
+            "ads_would_notify": 5,
+        }
+
+    monkeypatch.setattr(DealBotApp, "profile_test", fake_profile_test)
+    main(["profile", "test", "phones"])
+
+    output = capsys.readouterr().out
+    assert "Search duration:" in output
+    assert "Advertisements found:" in output
+    assert "New advertisements:" in output
+    assert "Duplicates:" in output
+    assert "Filtered:" in output
+    assert "Notifications:" in output
+
+
 class StubEngine(MarktplaatsEngine):
     async def search(self, search: Search) -> list[Ad]:
         del search
