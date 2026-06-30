@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 from typing import Any, Awaitable, Callable
 
@@ -29,7 +28,9 @@ class Scheduler:
         self._stop_event.clear()
         profiles = self._profile_manager.list_enabled()
         for profile in profiles:
-            self._tasks[profile.name] = asyncio.create_task(self._run_profile_loop(profile))
+            self._tasks[profile.name] = asyncio.create_task(
+                self._run_profile_loop(profile)
+            )
 
     async def stop(self) -> None:
         self._shutdown = True
@@ -46,7 +47,9 @@ class Scheduler:
             except Exception as exc:  # pragma: no cover - defensive logging
                 self._logger.exception("Profile %s failed: %s", profile.name, exc)
             try:
-                await asyncio.wait_for(self._stop_event.wait(), timeout=profile.polling_interval)
+                await asyncio.wait_for(
+                    self._stop_event.wait(), timeout=profile.polling_interval
+                )
             except asyncio.TimeoutError:
                 continue
 

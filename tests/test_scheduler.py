@@ -21,8 +21,12 @@ class StubJobRunner:
 async def test_scheduler_runs_enabled_profiles_and_stops(tmp_path):
     database_manager = DatabaseManager(db_path=tmp_path / "scheduler.db")
     profile_manager = ProfileManager(database_manager=database_manager)
-    profile_manager.save(Profile(name="alpha", enabled=True, polling_interval=1, search_query="iphone"))
-    profile_manager.save(Profile(name="beta", enabled=True, polling_interval=1, search_query="phone"))
+    profile_manager.save(
+        Profile(name="alpha", enabled=True, polling_interval=1, search_query="iphone")
+    )
+    profile_manager.save(
+        Profile(name="beta", enabled=True, polling_interval=1, search_query="phone")
+    )
     job_runner = StubJobRunner()
     scheduler = Scheduler(profile_manager=profile_manager, job_runner=job_runner)
 
@@ -37,7 +41,9 @@ async def test_scheduler_runs_enabled_profiles_and_stops(tmp_path):
 @pytest.mark.asyncio
 async def test_scheduler_run_once_skips_without_runner():
     scheduler = Scheduler()
-    profile = Profile(name="gamma", enabled=True, polling_interval=1, search_query="camera")
+    profile = Profile(
+        name="gamma", enabled=True, polling_interval=1, search_query="camera"
+    )
     result = await scheduler.run_once(profile)
 
     assert result == {"profile": "gamma", "status": "skipped"}
