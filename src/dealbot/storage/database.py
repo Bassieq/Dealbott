@@ -3,6 +3,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from .migrations import MigrationManager
+
 
 class DatabaseManager:
     def __init__(self, db_path: str | Path | None = None) -> None:
@@ -11,6 +13,7 @@ class DatabaseManager:
 
     def initialize(self) -> None:
         with self.get_connection() as connection:
+            MigrationManager(connection).apply()
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS settings (
