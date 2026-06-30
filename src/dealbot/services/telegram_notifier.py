@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import asyncio
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -121,15 +122,33 @@ class TelegramNotifier:
         self._logger.info("chat id detected: %s", bool(chat_id))
 
         if not token or not chat_id:
+            self._record_history(
+                profile.name,
+                ad.url,
+                status="credentials_missing",
+                detail="missing telegram credentials",
+            )
             raise RuntimeError(
                 "Telegram credentials missing: both bot token and chat id are required"
             )
 
         if score.score < profile.minimum_deal_score:
             self._mark_notified(profile.name, ad.url)
+            self._record_history(
+                profile.name,
+                ad.url,
+                status="below_threshold",
+                detail=f"score={score.score}, threshold={profile.minimum_deal_score}",
+            )
             return False
 
         if self._is_duplicate(profile.name, ad.url):
+            self._record_history(
+                profile.name,
+                ad.url,
+                status="duplicate",
+                detail="already notified",
+            )
             return False
 
         url = self._build_url()
@@ -141,18 +160,52 @@ class TelegramNotifier:
             "disable_web_page_preview": False,
         }
 
-        response = await self._transport.post(url, json=payload, timeout=30)
-        self._logger.info("HTTP status code: %s", response.status_code)
-        self._logger.info("Telegram response body: %s", response.text)
-
-        response.raise_for_status()
-        body = response.json()
-        if not isinstance(body, dict) or body.get("ok") is not True:
-            raise RuntimeError(f"Telegram rejected request: {response.text}")
+        response = await self._post_with_retry(url, payload)
 
         self._mark_notified(profile.name, ad.url)
+        self._record_history(profile.name, ad.url, status="sent", detail="ok")
 
         return True
+
+    async def _post_with_retry(self, url: str, payload: dict[str, Any]) -> httpx.Response:
+        attempts = max(1, int(getattr(self._config, "http_retry_attempts", 3)))
+        base_backoff = float(getattr(self._config, "http_backoff_base_seconds", 0.5))
+        max_backoff = float(getattr(self._config, "http_backoff_max_seconds", 30.0))
+        timeout = float(getattr(self._config, "http_timeout_seconds", 30.0))
+
+        last_error: Exception | None = None
+        for attempt in range(1, attempts + 1):
+            try:
+                response = await self._transport.post(url, json=payload, timeout=timeout)
+                self._logger.info("HTTP status code: %s", response.status_code)
+                self._logger.info("Telegram response body: %s", response.text)
+                if response.status_code in {429, 500, 502, 503, 504}:
+                    raise httpx.HTTPStatusError(
+                        f"Retryable status code: {response.status_code}",
+                        request=response.request,
+                        response=response,
+                    )
+                response.raise_for_status()
+                body = response.json()
+                if not isinstance(body, dict) or body.get("ok") is not True:
+                    raise RuntimeError(f"Telegram rejected request: {response.text}")
+                return response
+            except (httpx.HTTPError, RuntimeError) as exc:
+                last_error = exc
+                if attempt >= attempts:
+                    break
+                delay = min(max_backoff, base_backoff * (2 ** (attempt - 1)))
+                self._logger.warning(
+                    "Telegram notify failed (attempt %s/%s). Retrying in %.2fs: %s",
+                    attempt,
+                    attempts,
+                    delay,
+                    exc,
+                )
+                await asyncio.sleep(delay)
+
+        assert last_error is not None
+        raise last_error
 
     def _is_duplicate(self, profile_name: str, ad_url: str) -> bool:
         with self._database_manager.get_connection() as connection:
@@ -172,6 +225,25 @@ class TelegramNotifier:
                 (
                     profile_name,
                     ad_url,
+                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()
+
+    def _record_history(
+        self, profile_name: str, ad_url: str, *, status: str, detail: str
+    ) -> None:
+        with self._database_manager.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO notification_history (profile_name, ad_url, status, detail, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    profile_name,
+                    ad_url,
+                    status,
+                    detail,
                     datetime.now(UTC).replace(microsecond=0).isoformat(),
                 ),
             )

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from logging.handlers import RotatingFileHandler
 from typing import Optional
 
 
@@ -18,6 +19,8 @@ class Logger:
         name: str = "dealbot",
         level: str = "INFO",
         log_file: Optional[str | Path] = None,
+        max_bytes: int = 5_000_000,
+        backup_count: int = 5,
     ):
         if getattr(self, "_initialized", False):
             return
@@ -37,7 +40,12 @@ class Logger:
             if log_file is not None:
                 file_path = Path(log_file)
                 file_path.parent.mkdir(parents=True, exist_ok=True)
-                file_handler = logging.FileHandler(file_path)
+                file_handler = RotatingFileHandler(
+                    file_path,
+                    maxBytes=max_bytes,
+                    backupCount=backup_count,
+                    encoding="utf-8",
+                )
                 file_handler.setFormatter(formatter)
                 self._logger.addHandler(file_handler)
 

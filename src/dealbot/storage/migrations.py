@@ -79,4 +79,32 @@ class MigrationManager:
                 PRIMARY KEY(profile_name, ad_url)
             )
             """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS notification_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                profile_name TEXT NOT NULL,
+                ad_url TEXT NOT NULL,
+                status TEXT NOT NULL,
+                detail TEXT,
+                created_at TEXT NOT NULL
+            )
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS scheduler_workers (
+                profile_name TEXT PRIMARY KEY,
+                status TEXT NOT NULL,
+                restart_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                last_started_at TEXT,
+                last_heartbeat_at TEXT,
+                updated_at TEXT NOT NULL
+            )
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS runtime_metrics (
+                key TEXT PRIMARY KEY,
+                value REAL NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """)
         self._connection.commit()

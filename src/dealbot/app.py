@@ -3,10 +3,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import time
+from datetime import UTC, datetime
 from typing import Any
 
 from .core.config import Config
 from .engines.marktplaats.engine import MarktplaatsEngine
+from .engines.marktplaats.http_client import AsyncHttpClient
 from .models.search import Search
 from .profiles.manager import ProfileManager
 from .profiles.models import Profile
@@ -38,13 +41,23 @@ class DealBotApp:
             name="dealbot.app",
             level=self.settings.log_level,
             log_file=self.settings.log_file,
+            max_bytes=self.settings.log_max_bytes,
+            backup_count=self.settings.log_backup_count,
         ).get_logger()
         self.database = DatabaseManager(self.settings.database_path)
         if profile_manager is not None:
             self.database = profile_manager._database_manager
         self.profile_manager = profile_manager or ProfileManager(self.database)
         self.search_manager = search_manager or SearchManager(self.database)
-        self.engine = engine or MarktplaatsEngine()
+        self.engine = engine or MarktplaatsEngine(
+            client=AsyncHttpClient(
+                timeout=self.settings.http_timeout_seconds,
+                rate_limit_delay=self.settings.rate_limit_delay_seconds,
+                retry_attempts=self.settings.http_retry_attempts,
+                backoff_base_seconds=self.settings.http_backoff_base_seconds,
+                backoff_max_seconds=self.settings.http_backoff_max_seconds,
+            )
+        )
         self.deal_scorer = deal_scorer or DealScorer(self.database)
         self.market_analyzer = market_analyzer or MarketAnalyzer(
             self.database, self.deal_scorer
@@ -60,10 +73,20 @@ class DealBotApp:
             bool(self.notifier.bot_token),
             bool(self.notifier.chat_id),
         )
-        self.scheduler = scheduler or Scheduler(self.profile_manager)
+        self.scheduler = scheduler or Scheduler(
+            self.profile_manager,
+            watchdog_interval=self.settings.scheduler_watchdog_interval_seconds,
+            graceful_shutdown_timeout=self.settings.graceful_shutdown_timeout_seconds,
+        )
         self.initialized = False
         self._shutdown_event = asyncio.Event()
         self._profiles_loaded: list[Profile] = []
+        self._started_monotonic = time.monotonic()
+        self._metrics: dict[str, float] = {
+            "ads_found": 0.0,
+            "ads_notified": 0.0,
+            "errors": 0.0,
+        }
 
     def initialize(self) -> None:
         self.database.initialize()
@@ -84,6 +107,7 @@ class DealBotApp:
                 demo_profile.minimum_deal_score,
             )
         self._profiles_loaded = self.profile_manager.list_active()
+        self._load_metrics()
         self.logger.info("DealBot initialized")
         self.initialized = True
 
@@ -107,6 +131,7 @@ class DealBotApp:
 
     async def doctor(self) -> dict[str, Any]:
         self.initialize()
+        health = self.health_check()
         return {
             "status": "ok",
             "profiles": len(self.profile_manager.list_active()),
@@ -115,12 +140,16 @@ class DealBotApp:
             "notifier_configured": bool(
                 self.notifier.bot_token and self.notifier.chat_id
             ),
+            "health": health,
         }
 
     async def _start_runtime(self) -> None:
         self._shutdown_event.clear()
         self.scheduler = Scheduler(
-            self.profile_manager, job_runner=self._run_profile_job
+            self.profile_manager,
+            job_runner=self._run_profile_job,
+            watchdog_interval=self.settings.scheduler_watchdog_interval_seconds,
+            graceful_shutdown_timeout=self.settings.graceful_shutdown_timeout_seconds,
         )
         self.logger.info("✓ Scheduler started")
         if not self._profiles_loaded:
@@ -152,6 +181,7 @@ class DealBotApp:
             search_record = await self.search_manager.add_search(search)
             ads = await self.engine.search(search)
             self.logger.info("Discovered %s ads for %s", len(ads), profile.name)
+            self._increment_metric("ads_found", len(ads))
             if search_record.id is not None:
                 await self.search_manager.record_discovered_ads(search_record.id, ads)
             stats = await self.market_analyzer.analyze_query(profile.search_query, ads)
@@ -229,12 +259,14 @@ class DealBotApp:
                 self.logger.info("Notifier returned: %s for ad '%s'", result, ad.title)
                 if result:
                     notified += 1
+                    self._increment_metric("ads_notified", 1)
                     if search_record.id is not None:
                         await self.search_manager.mark_last_seen_ad(
                             search_record.id, ad.url
                         )
             return {"profile": profile.name, "ads": len(ads), "notified": notified}
         except Exception as exc:
+            self._increment_metric("errors", 1)
             self.logger.exception("Profile %s failed", profile.name)
             return {
                 "profile": profile.name,
@@ -247,13 +279,105 @@ class DealBotApp:
     async def stop(self) -> None:
         self._shutdown_event.set()
         if hasattr(self.scheduler, "stop"):
-            await self.scheduler.stop()
+            try:
+                await asyncio.wait_for(
+                    self.scheduler.stop(),
+                    timeout=self.settings.graceful_shutdown_timeout_seconds,
+                )
+            except asyncio.TimeoutError:
+                self.logger.warning("Scheduler stop timed out")
         if hasattr(self.engine, "close"):
-            await self.engine.close()
+            try:
+                await asyncio.wait_for(
+                    self.engine.close(),
+                    timeout=self.settings.graceful_shutdown_timeout_seconds,
+                )
+            except asyncio.TimeoutError:
+                self.logger.warning("Engine close timed out")
         if hasattr(self.notifier, "close"):
-            await self.notifier.close()
+            try:
+                await asyncio.wait_for(
+                    self.notifier.close(),
+                    timeout=self.settings.graceful_shutdown_timeout_seconds,
+                )
+            except asyncio.TimeoutError:
+                self.logger.warning("Notifier close timed out")
+        self._persist_uptime()
         self.database.close()
         logging.shutdown()
+
+    def health_check(self) -> dict[str, Any]:
+        database_ok = True
+        try:
+            with self.database.get_connection() as connection:
+                connection.execute("SELECT 1").fetchone()
+        except Exception:
+            database_ok = False
+
+        workers_running = len(getattr(self.scheduler, "_tasks", {}))
+        uptime_seconds = time.monotonic() - self._started_monotonic
+        scheduler_health = (
+            self.scheduler.health() if hasattr(self.scheduler, "health") else {}
+        )
+        return {
+            "database_ok": database_ok,
+            "workers_running": workers_running,
+            "uptime_seconds": round(uptime_seconds, 2),
+            "metrics": {k: int(v) for k, v in self._metrics.items()},
+            "scheduler": scheduler_health,
+        }
+
+    def _load_metrics(self) -> None:
+        with self.database.get_connection() as connection:
+            rows = connection.execute(
+                "SELECT key, value FROM runtime_metrics"
+            ).fetchall()
+        for row in rows:
+            key = row["key"]
+            value = float(row["value"])
+            if key in self._metrics:
+                self._metrics[key] = value
+
+    def _persist_metric(self, key: str) -> None:
+        with self.database.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO runtime_metrics (key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value=excluded.value,
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    key,
+                    self._metrics[key],
+                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()
+
+    def _increment_metric(self, key: str, amount: int) -> None:
+        self._metrics[key] = self._metrics.get(key, 0.0) + float(amount)
+        self._persist_metric(key)
+
+    def _persist_uptime(self) -> None:
+        uptime_seconds = time.monotonic() - self._started_monotonic
+        with self.database.get_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO runtime_metrics (key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    value=excluded.value,
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    "uptime_seconds",
+                    uptime_seconds,
+                    datetime.now(UTC).replace(microsecond=0).isoformat(),
+                ),
+            )
+            connection.commit()
 
     def _log_startup_banner(self) -> None:
         print("===================================")

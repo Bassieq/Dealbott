@@ -10,6 +10,7 @@ class DatabaseManager:
     def __init__(self, db_path: str | Path | None = None) -> None:
         self.db_path = Path(db_path or "dealbot.db")
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._connections: set[sqlite3.Connection] = set()
 
     def initialize(self) -> None:
         with self.get_connection() as connection:
@@ -25,7 +26,17 @@ class DatabaseManager:
     def get_connection(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.db_path)
         connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA synchronous=NORMAL")
+        connection.execute("PRAGMA foreign_keys=ON")
+        connection.execute("PRAGMA busy_timeout=5000")
+        self._connections.add(connection)
         return connection
+
+    def close(self) -> None:
+        for connection in list(self._connections):
+            connection.close()
+            self._connections.discard(connection)
 
     def set_setting(self, key: str, value: str) -> None:
         with self.get_connection() as connection:
