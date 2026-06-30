@@ -25,7 +25,9 @@ async def test_market_analyzer_computes_statistics_and_persists(tmp_path):
     assert stats.cheap_ads == ["https://example.com/c"]
 
     with database_manager.get_connection() as connection:
-        row = connection.execute("SELECT average_price FROM market_stats WHERE query = ?", ("iphone",)).fetchone()
+        row = connection.execute(
+            "SELECT average_price FROM market_stats WHERE query = ?", ("iphone",)
+        ).fetchone()
 
     assert row is not None
     assert row[0] == 100.0

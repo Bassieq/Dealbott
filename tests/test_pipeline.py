@@ -34,7 +34,9 @@ async def test_pipeline_runs_stages_in_order() -> None:
 
 @pytest.mark.asyncio
 async def test_analyze_market_stage_uses_market_stats(tmp_path) -> None:
-    analyzer = MarketAnalyzer(database_manager=DatabaseManager(db_path=tmp_path / "market.db"))
+    analyzer = MarketAnalyzer(
+        database_manager=DatabaseManager(db_path=tmp_path / "market.db")
+    )
     stage = AnalyzeMarketStage(analyzer=analyzer)
 
     context = await stage.process(
@@ -54,13 +56,22 @@ async def test_analyze_market_stage_uses_market_stats(tmp_path) -> None:
 
 @pytest.mark.asyncio
 async def test_score_ads_stage_scores_ads(tmp_path) -> None:
-    scorer = DealScorer(database_manager=DatabaseManager(db_path=tmp_path / "scores.db"))
+    scorer = DealScorer(
+        database_manager=DatabaseManager(db_path=tmp_path / "scores.db")
+    )
     stage = ScoreAdsStage(scorer=scorer)
 
     context = await stage.process(
         {
             "ads": [Ad(title="Phone", url="https://example.com/3", price=90.0)],
-            "market_stats": MarketStats(query="iphone", average_price=90.0, median_price=90.0, lowest_price=80.0, highest_price=100.0, standard_deviation=0.0),
+            "market_stats": MarketStats(
+                query="iphone",
+                average_price=90.0,
+                median_price=90.0,
+                lowest_price=80.0,
+                highest_price=100.0,
+                standard_deviation=0.0,
+            ),
         }
     )
 
@@ -72,7 +83,13 @@ async def test_score_ads_stage_scores_ads(tmp_path) -> None:
 @pytest.mark.asyncio
 async def test_queue_notifications_stage_prepares_payload() -> None:
     stage = QueueNotificationsStage()
-    context = await stage.process({"scored_ads": [(Ad(title="Phone", url="https://example.com/4", price=50.0), 80)]})
+    context = await stage.process(
+        {
+            "scored_ads": [
+                (Ad(title="Phone", url="https://example.com/4", price=50.0), 80)
+            ]
+        }
+    )
 
     assert len(context["notifications"]) == 1
     assert context["notifications"][0]["score"] == 80

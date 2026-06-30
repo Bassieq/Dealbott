@@ -2,13 +2,11 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 
 class ConnectionProvider(Protocol):
-    def get_connection(self) -> sqlite3.Connection:
-        ...
+    def get_connection(self) -> sqlite3.Connection: ...
 
 
 @dataclass(slots=True)
@@ -41,9 +39,16 @@ class SearchRepository:
                 INSERT INTO searches (query, location, max_results, last_seen_ad_id)
                 VALUES (?, ?, ?, ?)
                 """,
-                (record.query, record.location, record.max_results, record.last_seen_ad_id),
+                (
+                    record.query,
+                    record.location,
+                    record.max_results,
+                    record.last_seen_ad_id,
+                ),
             )
             connection.commit()
+            if cursor.lastrowid is None:
+                return record
             record.id = int(cursor.lastrowid)
             return record
 
@@ -64,6 +69,8 @@ class SearchRepository:
             ]
 
     def update(self, record: SearchRecord) -> None:
+        if record.id is None:
+            raise ValueError("SearchRecord.id is required for updates")
         with self._connection_provider.get_connection() as connection:
             connection.execute(
                 """
@@ -71,7 +78,13 @@ class SearchRepository:
                 SET query = ?, location = ?, max_results = ?, last_seen_ad_id = ?
                 WHERE id = ?
                 """,
-                (record.query, record.location, record.max_results, record.last_seen_ad_id, record.id),
+                (
+                    record.query,
+                    record.location,
+                    record.max_results,
+                    record.last_seen_ad_id,
+                    record.id,
+                ),
             )
             connection.commit()
 
@@ -108,10 +121,18 @@ class AdvertisementRepository:
                 INSERT OR IGNORE INTO advertisements (external_id, title, url, price, description)
                 VALUES (?, ?, ?, ?, ?)
                 """,
-                (record.external_id, record.title, record.url, record.price, record.description),
+                (
+                    record.external_id,
+                    record.title,
+                    record.url,
+                    record.price,
+                    record.description,
+                ),
             )
             connection.commit()
             if cursor.rowcount == 0:
+                return record
+            if cursor.lastrowid is None:
                 return record
             record.id = int(cursor.lastrowid)
             return record

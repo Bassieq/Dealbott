@@ -21,12 +21,16 @@ class MarktplaatsEngine(BaseEngine):
             "limit": search.max_results,
         }
         query_string = urlencode({key: value for key, value in params.items() if value})
-        url = f"https://www.marktplaats.nl/l/is/{search.query}?{query_string}" if query_string else f"https://www.marktplaats.nl/l/is/{search.query}"
+        url = (
+            f"https://www.marktplaats.nl/l/is/{search.query}?{query_string}"
+            if query_string
+            else f"https://www.marktplaats.nl/l/is/{search.query}"
+        )
         html = await self._fetch_page(url)
         return self._parse_results(html)
 
-    async def run(self) -> list[Ad]:
-        return []
+    async def run(self) -> None:
+        return None
 
     async def _fetch_page(self, url: str) -> str:
         base_url = getattr(self.client, "base_url", "https://www.marktplaats.nl")
@@ -46,7 +50,7 @@ class MarktplaatsEngine(BaseEngine):
         for item in soup.select("a[href]"):
             title = (item.get_text(" ", strip=True) or "").strip()
             href = item.get("href")
-            if not title or not href:
+            if not title or not isinstance(href, str):
                 continue
             if href.startswith("http"):
                 url = href

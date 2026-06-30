@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import math
 import statistics
 from dataclasses import dataclass
-from typing import Any
 
 from ..models.ad import Ad
 from ..services.deal_scorer import DealScorer
@@ -24,14 +22,24 @@ class MarketStats:
 
 
 class MarketAnalyzer:
-    def __init__(self, database_manager: DatabaseManager | None = None, deal_scorer: DealScorer | None = None) -> None:
+    def __init__(
+        self,
+        database_manager: DatabaseManager | None = None,
+        deal_scorer: DealScorer | None = None,
+    ) -> None:
         self._database_manager = database_manager or DatabaseManager()
         self._database_manager.initialize()
         self._advertisement_repository = AdvertisementRepository(self._database_manager)
-        self._deal_scorer = deal_scorer or DealScorer(database_manager=self._database_manager)
+        self._deal_scorer = deal_scorer or DealScorer(
+            database_manager=self._database_manager
+        )
 
     async def analyze_query(self, query: str, ads: list[Ad]) -> MarketStats:
-        prices = [ad.price for ad in ads if isinstance(ad.price, (int, float)) and ad.price is not None]
+        prices = [
+            ad.price
+            for ad in ads
+            if isinstance(ad.price, (int, float)) and ad.price is not None
+        ]
         if not prices:
             return MarketStats(query=query)
 
@@ -56,12 +64,16 @@ class MarketAnalyzer:
         self._persist_stats(stats)
         return stats
 
-    async def score_ads_with_market_context(self, query: str, ads: list[Ad]) -> list[tuple[Ad, int]]:
+    async def score_ads_with_market_context(
+        self, query: str, ads: list[Ad]
+    ) -> list[tuple[Ad, int]]:
         stats = await self.analyze_query(query, ads)
         scored: list[tuple[Ad, int]] = []
         for ad in ads:
             context: dict[str, object] = {
-                "similar_prices": [stats.average_price] if stats.average_price is not None else [],
+                "similar_prices": (
+                    [stats.average_price] if stats.average_price is not None else []
+                ),
                 "price_drop_detected": stats.price_drop_detected,
                 "cheap_ads": stats.cheap_ads or [],
             }
@@ -78,7 +90,11 @@ class MarketAnalyzer:
         return False
 
     def _find_unusually_cheap_ads(self, ads: list[Ad]) -> list[str]:
-        prices = [ad.price for ad in ads if isinstance(ad.price, (int, float)) and ad.price is not None]
+        prices = [
+            ad.price
+            for ad in ads
+            if isinstance(ad.price, (int, float)) and ad.price is not None
+        ]
         if len(prices) < 3:
             return []
 
@@ -97,12 +113,17 @@ class MarketAnalyzer:
             return cheap_ids
 
         threshold = median * 0.9
-        return [ad.url for ad in ads if isinstance(ad.price, (int, float)) and ad.price is not None and ad.price < threshold]
+        return [
+            ad.url
+            for ad in ads
+            if isinstance(ad.price, (int, float))
+            and ad.price is not None
+            and ad.price < threshold
+        ]
 
     def _persist_stats(self, stats: MarketStats) -> None:
         with self._database_manager.get_connection() as connection:
-            connection.execute(
-                """
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS market_stats (
                     query TEXT PRIMARY KEY,
                     average_price REAL,
@@ -113,8 +134,7 @@ class MarketAnalyzer:
                     price_drop_detected INTEGER NOT NULL DEFAULT 0,
                     cheap_ads TEXT
                 )
-                """
-            )
+                """)
             connection.execute(
                 """
                 INSERT INTO market_stats(query, average_price, median_price, lowest_price, highest_price, standard_deviation, price_drop_detected, cheap_ads)

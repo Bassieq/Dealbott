@@ -16,8 +16,7 @@ class DealScore:
 
 
 class ScoreRule(Protocol):
-    def score(self, ad: Ad, context: dict[str, object] | None = None) -> int:
-        ...
+    def score(self, ad: Ad, context: dict[str, object] | None = None) -> int: ...
 
 
 class PriceScoreRule:
@@ -94,7 +93,11 @@ class SellerReputationRule:
 
 
 class DealScorer:
-    def __init__(self, database_manager: DatabaseManager | None = None, rules: list[ScoreRule] | None = None) -> None:
+    def __init__(
+        self,
+        database_manager: DatabaseManager | None = None,
+        rules: list[ScoreRule] | None = None,
+    ) -> None:
         self._database_manager = database_manager or DatabaseManager()
         self._database_manager.initialize()
         self._advertisement_repository = AdvertisementRepository(self._database_manager)
@@ -113,26 +116,30 @@ class DealScorer:
             rule_name = type(rule).__name__
             breakdown[rule_name] = rule.score(ad, context)
         weighted_score = int(sum(breakdown.values()) / len(breakdown))
-        return DealScore(advertisement_id=ad.url, score=min(100, max(0, weighted_score)), breakdown=breakdown)
+        return DealScore(
+            advertisement_id=ad.url,
+            score=min(100, max(0, weighted_score)),
+            breakdown=breakdown,
+        )
 
     def persist_score(self, score: DealScore) -> None:
         with self._database_manager.get_connection() as connection:
-            connection.execute(
-                """
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS deal_scores (
                     advertisement_id TEXT PRIMARY KEY,
                     score INTEGER NOT NULL,
                     breakdown TEXT NOT NULL
                 )
-                """
-            )
+                """)
             connection.execute(
                 "INSERT INTO deal_scores(advertisement_id, score, breakdown) VALUES(?, ?, ?) ON CONFLICT(advertisement_id) DO UPDATE SET score=excluded.score, breakdown=excluded.breakdown",
                 (score.advertisement_id, score.score, str(score.breakdown)),
             )
             connection.commit()
 
-    def score_and_persist(self, ad: Ad, context: dict[str, object] | None = None) -> DealScore:
+    def score_and_persist(
+        self, ad: Ad, context: dict[str, object] | None = None
+    ) -> DealScore:
         score = self.score_ad(ad, context)
         self.persist_score(score)
         return score

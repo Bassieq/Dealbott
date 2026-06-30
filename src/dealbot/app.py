@@ -8,7 +8,11 @@ from .utils.logging import Logger
 class DealBotApp:
     def __init__(self, settings: Config | None = None) -> None:
         self.settings = settings or Config()
-        self.logger = Logger(name="dealbot.app", level=self.settings.log_level, log_file=self.settings.log_file).get_logger()
+        self.logger = Logger(
+            name="dealbot.app",
+            level=self.settings.log_level,
+            log_file=self.settings.log_file,
+        ).get_logger()
         self.database = DatabaseManager(self.settings.database_path)
         self.initialized = False
 

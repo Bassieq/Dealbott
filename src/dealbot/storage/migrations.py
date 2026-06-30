@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sqlite3
-from pathlib import Path
 
 
 class MigrationManager:
@@ -9,8 +8,7 @@ class MigrationManager:
         self._connection = connection
 
     def apply(self) -> None:
-        self._connection.execute(
-            """
+        self._connection.execute("""
             CREATE TABLE IF NOT EXISTS searches (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 query TEXT NOT NULL,
@@ -18,10 +16,8 @@ class MigrationManager:
                 max_results INTEGER NOT NULL DEFAULT 10,
                 last_seen_ad_id TEXT
             )
-            """
-        )
-        self._connection.execute(
-            """
+            """)
+        self._connection.execute("""
             CREATE TABLE IF NOT EXISTS advertisements (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 external_id TEXT NOT NULL UNIQUE,
@@ -30,6 +26,5 @@ class MigrationManager:
                 price REAL,
                 description TEXT
             )
-            """
-        )
+            """)
         self._connection.commit()

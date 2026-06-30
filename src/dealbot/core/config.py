@@ -22,10 +22,18 @@ class Config:
         if getattr(self, "_initialized", False):
             return
 
-        if database_path is None:
-            database_path = db_path
-
-        self.database_path = Path(database_path or os.getenv("DEALBOT_DB_PATH", "dealbot.db"))
+        database_path_value = database_path if database_path is not None else db_path
+        database_path_str = (
+            str(database_path_value)
+            if database_path_value is not None
+            else os.getenv("DEALBOT_DB_PATH", "dealbot.db")
+        )
+        self.database_path = Path(database_path_str)
         self.log_level = os.getenv("DEALBOT_LOG_LEVEL", log_level).upper()
-        self.log_file = Path(log_file) if log_file is not None else (Path(os.getenv("DEALBOT_LOG_FILE")) if os.getenv("DEALBOT_LOG_FILE") else None)
+        log_file_value = os.getenv("DEALBOT_LOG_FILE")
+        self.log_file = (
+            Path(log_file)
+            if log_file is not None
+            else (Path(log_file_value) if log_file_value is not None else None)
+        )
         self._initialized = True

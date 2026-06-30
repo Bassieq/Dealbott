@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from typing import Any
-
 from ..models.ad import Ad
 from ..models.search import Search
 from ..storage.database import DatabaseManager
-from ..storage.repositories import AdvertisementRecord, AdvertisementRepository, SearchRecord, SearchRepository
+from ..storage.repositories import (
+    AdvertisementRecord,
+    AdvertisementRepository,
+    SearchRecord,
+    SearchRepository,
+)
 
 
 class SearchManager:
@@ -23,7 +26,15 @@ class SearchManager:
         )
         return self._search_repository.create(record)
 
-    async def update_search(self, search_id: int, *, query: str | None = None, location: str | None = None, max_results: int | None = None, last_seen_ad_id: str | None = None) -> None:
+    async def update_search(
+        self,
+        search_id: int,
+        *,
+        query: str | None = None,
+        location: str | None = None,
+        max_results: int | None = None,
+        last_seen_ad_id: str | None = None,
+    ) -> None:
         current = self._search_repository.get_by_id(search_id)
         if current is None:
             raise LookupError(f"Search {search_id} not found")
@@ -43,7 +54,9 @@ class SearchManager:
     async def list_searches(self) -> list[SearchRecord]:
         return self._search_repository.list()
 
-    async def record_discovered_ads(self, search_id: int, advertisements: list[Ad]) -> list[Ad]:
+    async def record_discovered_ads(
+        self, search_id: int, advertisements: list[Ad]
+    ) -> list[Ad]:
         discovered: list[Ad] = []
         for ad in advertisements:
             if self._advertisement_repository.exists(ad.url):

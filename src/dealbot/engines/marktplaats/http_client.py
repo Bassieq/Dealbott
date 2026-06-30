@@ -8,7 +8,13 @@ import httpx
 
 
 class AsyncHttpClient:
-    def __init__(self, *, base_url: str = "https://www.marktplaats.nl", timeout: float = 10.0, rate_limit_delay: float = 1.0) -> None:
+    def __init__(
+        self,
+        *,
+        base_url: str = "https://www.marktplaats.nl",
+        timeout: float = 10.0,
+        rate_limit_delay: float = 1.0,
+    ) -> None:
         self.base_url = base_url
         self.timeout = timeout
         self.rate_limit_delay = rate_limit_delay
@@ -18,7 +24,9 @@ class AsyncHttpClient:
     async def close(self) -> None:
         await self._client.aclose()
 
-    async def get(self, url: str, *, headers: dict[str, str] | None = None) -> httpx.Response:
+    async def get(
+        self, url: str, *, headers: dict[str, str] | None = None
+    ) -> httpx.Response:
         now = time.monotonic()
         elapsed = now - self._last_request_at
         if self._last_request_at and elapsed < self.rate_limit_delay:

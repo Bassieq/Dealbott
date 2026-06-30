@@ -26,15 +26,14 @@ class Logger:
         if not logger.handlers:
 
             formatter = logging.Formatter(
-                "%(asctime)s | %(levelname)s | %(message)s",
-                "%Y-%m-%d %H:%M:%S"
+                "%(asctime)s | %(levelname)s | %(message)s", "%Y-%m-%d %H:%M:%S"
             )
 
             file_handler = RotatingFileHandler(
                 Config.LOGFILE,
                 maxBytes=5 * 1024 * 1024,
                 backupCount=5,
-                encoding="utf-8"
+                encoding="utf-8",
             )
 
             console_handler = logging.StreamHandler()
@@ -48,4 +47,3 @@ class Logger:
         cls._logger = logger
 
         return logger
-

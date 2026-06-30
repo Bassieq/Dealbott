@@ -13,7 +13,12 @@ class Logger:
             cls._instance = super().__new__(cls)
         return cls._instance
 
-    def __init__(self, name: str = "dealbot", level: str = "INFO", log_file: Optional[str | Path] = None):
+    def __init__(
+        self,
+        name: str = "dealbot",
+        level: str = "INFO",
+        log_file: Optional[str | Path] = None,
+    ):
         if getattr(self, "_initialized", False):
             return
 
@@ -22,7 +27,9 @@ class Logger:
         self._logger.propagate = False
 
         if not self._logger.handlers:
-            formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+            formatter = logging.Formatter(
+                "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+            )
             stream_handler = logging.StreamHandler()
             stream_handler.setFormatter(formatter)
             self._logger.addHandler(stream_handler)

@@ -4,7 +4,6 @@ from dealbot.models.ad import Ad
 from dealbot.models.search import Search
 from dealbot.services.search_manager import SearchManager
 from dealbot.storage.database import DatabaseManager
-from dealbot.storage.repositories import SearchRecord
 
 
 @pytest.mark.asyncio

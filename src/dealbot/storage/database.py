@@ -14,14 +14,12 @@ class DatabaseManager:
     def initialize(self) -> None:
         with self.get_connection() as connection:
             MigrationManager(connection).apply()
-            connection.execute(
-                """
+            connection.execute("""
                 CREATE TABLE IF NOT EXISTS settings (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
                 )
-                """
-            )
+                """)
             connection.commit()
 
     def get_connection(self) -> sqlite3.Connection:
