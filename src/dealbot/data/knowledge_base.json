@@ -1,0 +1,2292 @@
+{
+  "parts": {
+    "Malossi Sport": {
+      "type": "cilinder",
+      "category": "Sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Stage6 Pro",
+        "Polini For Race",
+        "Yasuni C16"
+      ],
+      "recommended_carbs": [
+        "PWK21",
+        "PWK24",
+        "Dellorto PHBG"
+      ],
+      "maintenance_checks": [
+        "Vraag wanneer de zuiger vervangen is.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een nette sportsetup.",
+        "Geschikt voor straatgebruik.",
+        "Bevat meerdere kwaliteitsonderdelen."
+      ],
+      "preset": "cylinder_sport_malossi"
+    },
+    "Polini Sport": {
+      "type": "cilinder",
+      "category": "Sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Stage6 Pro",
+        "Polini For Race"
+      ],
+      "recommended_carbs": [
+        "PWK21",
+        "PWK24",
+        "Dellorto PHBG"
+      ],
+      "maintenance_checks": [
+        "Vraag naar de kilometerstand van de zuiger.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een nette sportsetup.",
+        "Geschikt voor straatgebruik.",
+        "Bevat meerdere kwaliteitsonderdelen."
+      ],
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Corsa": {
+      "type": "cilinder",
+      "category": "Sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Yasuni C16",
+        "Stage6 Pro",
+        "Polini For Race"
+      ],
+      "recommended_carbs": [
+        "PWK21",
+        "PWK24",
+        "PWK26"
+      ],
+      "maintenance_checks": [
+        "Vraag of de zuiger recent is gecontroleerd.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een vlotte sportsetup.",
+        "Nog bruikbaar voor straatgebruik mits netjes afgesteld.",
+        "Bevat meerdere prestatieonderdelen."
+      ],
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal Sport": {
+      "type": "cilinder",
+      "category": "Sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Yasuni Z",
+        "Stage6 Pro"
+      ],
+      "recommended_carbs": [
+        "PWK19",
+        "PWK21",
+        "PWK24"
+      ],
+      "maintenance_checks": [
+        "Vraag naar de staat van de zuigerveren.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een nette sportsetup.",
+        "Geschikt voor straatgebruik.",
+        "Bevat meerdere kwaliteitsonderdelen."
+      ],
+      "preset": "cylinder_sport_malossi"
+    },
+    "DR Evolution": {
+      "type": "cilinder",
+      "category": "Sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Yasuni Z",
+        "Stage6 Pro"
+      ],
+      "recommended_carbs": [
+        "PWK19",
+        "PWK21"
+      ],
+      "maintenance_checks": [
+        "Vraag hoe lang de cilinder al draait.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een eenvoudige sportsetup.",
+        "Prima geschikt voor straatgebruik.",
+        "Controleer of de setup netjes is afgesteld."
+      ],
+      "preset": "cylinder_sport_malossi"
+    },
+    "Stage6 Sport": {
+      "type": "cilinder",
+      "category": "Sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Stage6 Pro",
+        "Polini For Race"
+      ],
+      "recommended_carbs": [
+        "PWK21",
+        "PWK24"
+      ],
+      "maintenance_checks": [
+        "Vraag wanneer de zuiger voor het laatst is vervangen.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een nette sportsetup.",
+        "Geschikt voor straatgebruik.",
+        "Bevat meerdere kwaliteitsonderdelen."
+      ],
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi MHR": {
+      "type": "cilinder",
+      "category": "Race",
+      "recommended_exhausts": [
+        "Yasuni C21",
+        "Yasuni C20",
+        "Stage6 R1400",
+        "Stage6 R/T"
+      ],
+      "recommended_carbs": [
+        "PWK26",
+        "PWK28",
+        "PWK30"
+      ],
+      "maintenance_checks": [
+        "Vraag wanneer de zuiger vervangen is.",
+        "Controleer compressie.",
+        "Vraag naar de afstelling op hoogtoerig gebruik."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een racegerichte setup.",
+        "Meer gericht op prestaties dan dagelijks straatgebruik.",
+        "Controleer of de rest van het blok hierop is aangepast."
+      ],
+      "preset": "cylinder_race_highend"
+    },
+    "Malossi MHR Team": {
+      "type": "cilinder",
+      "category": "Race",
+      "recommended_exhausts": [
+        "Yasuni C21",
+        "Yasuni C20",
+        "Stage6 R1400",
+        "Stage6 R/T"
+      ],
+      "recommended_carbs": [
+        "PWK28",
+        "PWK30"
+      ],
+      "maintenance_checks": [
+        "Vraag wanneer de zuiger vervangen is.",
+        "Controleer compressie.",
+        "Vraag naar de afstelling op hoogtoerig gebruik."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een racegerichte setup.",
+        "Meer gericht op prestaties dan dagelijks straatgebruik.",
+        "Bevat meerdere hoogtoerige onderdelen."
+      ],
+      "preset": "cylinder_race_highend"
+    },
+    "Polini Evolution": {
+      "type": "cilinder",
+      "category": "Race",
+      "recommended_exhausts": [
+        "Yasuni C21",
+        "Yasuni C20",
+        "Polini For Race"
+      ],
+      "recommended_carbs": [
+        "PWK26",
+        "PWK28",
+        "PWK30"
+      ],
+      "maintenance_checks": [
+        "Vraag wanneer de zuiger voor het laatst is vervangen.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een racegerichte setup.",
+        "Meer gericht op prestaties dan dagelijks straatgebruik.",
+        "Controleer of het blok intern voldoende is versterkt."
+      ],
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 Racing": {
+      "type": "cilinder",
+      "category": "Race",
+      "recommended_exhausts": [
+        "Yasuni C16",
+        "Yasuni C20",
+        "Stage6 R1200"
+      ],
+      "recommended_carbs": [
+        "PWK24",
+        "PWK26",
+        "PWK28"
+      ],
+      "maintenance_checks": [
+        "Vraag naar de draaiuren van de zuiger.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een snelle semi-race setup.",
+        "Meer gericht op prestaties dan comfort.",
+        "Controleer of de afstelling netjes is gedaan."
+      ],
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 R/T": {
+      "type": "cilinder",
+      "category": "Race",
+      "recommended_exhausts": [
+        "Stage6 R/T",
+        "Stage6 R1400",
+        "Yasuni C21"
+      ],
+      "recommended_carbs": [
+        "PWK28",
+        "PWK30"
+      ],
+      "maintenance_checks": [
+        "Vraag naar de draaiuren van de zuiger.",
+        "Controleer compressie.",
+        "Controleer of het blok intern raceproof is opgebouwd."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een uitgesproken racesetup.",
+        "Meer geschikt voor sprint of circuit dan dagelijkse straatkilometers.",
+        "Bevat meerdere hoogtoerige onderdelen."
+      ],
+      "preset": "cylinder_race_highend"
+    },
+    "Airsal T6": {
+      "type": "cilinder",
+      "category": "Fast road",
+      "recommended_exhausts": [
+        "Yasuni C16",
+        "Yasuni R",
+        "Stage6 Pro"
+      ],
+      "recommended_carbs": [
+        "PWK21",
+        "PWK24",
+        "PWK26"
+      ],
+      "maintenance_checks": [
+        "Vraag naar de staat van de zuigerveren.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een vlotte straatsetup.",
+        "Geschikt voor straatgebruik mits goed afgesteld.",
+        "Controleer slijtage van cilinder en zuiger."
+      ],
+      "preset": "cylinder_sport_polini"
+    },
+    "Malossi Multivar": {
+      "type": "variateur",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Vraag wanneer de rollen en glijbussen voor het laatst zijn vervangen."
+      ],
+      "preset": "variator_sport"
+    },
+    "Overrange": {
+      "type": "transmissie",
+      "category": "Race",
+      "maintenance_checks": [
+        "Controleer slijtage van snaar en poulies.",
+        "Vraag of de transmissie recent is afgesteld."
+      ],
+      "preset": "variator_race"
+    },
+    "Polini Hi-Speed": {
+      "type": "variateur",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Vraag wanneer de rollen en geleiders voor het laatst zijn vervangen."
+      ],
+      "preset": "variator_sport"
+    },
+    "Stage6 Sport Pro": {
+      "type": "variateur",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Controleer slijtage van rollen en variateurbus."
+      ],
+      "preset": "variator_sport"
+    },
+    "Malossi RHQ": {
+      "type": "krukas",
+      "category": "Versterkt",
+      "maintenance_checks": [
+        "Controleer speling op de krukas.",
+        "Vraag of de lagers bij montage zijn vervangen."
+      ],
+      "preset": "crank_reinforced"
+    },
+    "Stage6 HPC": {
+      "type": "krukas",
+      "category": "Versterkt",
+      "maintenance_checks": [
+        "Controleer speling op de krukas.",
+        "Vraag of de lagers bij montage zijn vervangen."
+      ],
+      "preset": "crank_reinforced"
+    },
+    "BGM": {
+      "type": "krukas",
+      "category": "Versterkt",
+      "maintenance_checks": [
+        "Controleer speling op de krukas.",
+        "Vraag of de lagers bij montage zijn vervangen."
+      ],
+      "preset": "crank_reinforced"
+    },
+    "Yasuni R": {
+      "type": "uitlaat",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Controleer op scheuren, deuken en loszittende veren."
+      ],
+      "preset": "exhaust_sport"
+    },
+    "Yasuni C16": {
+      "type": "uitlaat",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Controleer op scheuren, deuken en loszittende veren."
+      ],
+      "preset": "exhaust_sport"
+    },
+    "Yasuni C21": {
+      "type": "uitlaat",
+      "category": "Race",
+      "maintenance_checks": [
+        "Controleer op scheuren, deuken en loszittende veren.",
+        "Vraag of de uitlaat nog goed past bij de huidige timing."
+      ],
+      "preset": "exhaust_race"
+    },
+    "Stage6 Pro": {
+      "type": "uitlaat",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Controleer op scheuren, deuken en loszittende veren."
+      ],
+      "preset": "exhaust_sport"
+    },
+    "Polini For Race": {
+      "type": "uitlaat",
+      "category": "Race",
+      "maintenance_checks": [
+        "Controleer op scheuren, deuken en loszittende veren."
+      ],
+      "preset": "exhaust_race"
+    },
+    "PWK21": {
+      "type": "carburateur",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Vraag welke sproeier erin zit en of de afstelling klopt."
+      ],
+      "preset": "carb_sport"
+    },
+    "PWK24": {
+      "type": "carburateur",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Vraag welke sproeier erin zit en of de afstelling klopt."
+      ],
+      "preset": "carb_sport"
+    },
+    "PWK28": {
+      "type": "carburateur",
+      "category": "Race",
+      "maintenance_checks": [
+        "Vraag welke sproeier erin zit en hoe de afstelling is gedaan."
+      ],
+      "preset": "carb_race"
+    },
+    "PWK30": {
+      "type": "carburateur",
+      "category": "Race",
+      "maintenance_checks": [
+        "Vraag welke sproeier erin zit en hoe de afstelling is gedaan."
+      ],
+      "preset": "carb_race"
+    },
+    "VL13": {
+      "type": "membraan",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Controleer de staat van de membraamplaatjes."
+      ],
+      "preset": "intake_sport"
+    },
+    "VL14": {
+      "type": "membraan",
+      "category": "Sport",
+      "maintenance_checks": [
+        "Controleer de staat van de membraamplaatjes."
+      ],
+      "preset": "intake_sport"
+    },
+    "VForce3": {
+      "type": "membraan",
+      "category": "Race",
+      "maintenance_checks": [
+        "Controleer de staat van de membraamplaatjes."
+      ],
+      "preset": "intake_race"
+    },
+    "VForce4": {
+      "type": "membraan",
+      "category": "Race",
+      "maintenance_checks": [
+        "Controleer de staat van de membraamplaatjes."
+      ],
+      "preset": "intake_race"
+    },
+    "Originele cilinder": {
+      "preset": "cylinder_stock",
+      "brand": "OEM"
+    },
+    "50cc standaard": {
+      "preset": "cylinder_stock",
+      "brand": "OEM"
+    },
+    "Originele uitlaat": {
+      "preset": "exhaust_street",
+      "brand": "OEM"
+    },
+    "Sito Plus": {
+      "preset": "exhaust_street",
+      "brand": "Sito"
+    },
+    "LeoVince SP3": {
+      "preset": "exhaust_street",
+      "brand": "LeoVince"
+    },
+    "LeoVince Touring": {
+      "preset": "exhaust_street",
+      "brand": "LeoVince"
+    },
+    "Tecnigas Silent Pro": {
+      "preset": "exhaust_street",
+      "brand": "Tecnigas"
+    },
+    "Dellorto 12": {
+      "preset": "carb_street_small",
+      "brand": "Dellorto",
+      "carb_range": "12mm"
+    },
+    "PHVA 12": {
+      "preset": "carb_street_small",
+      "brand": "Dellorto",
+      "carb_range": "12mm"
+    },
+    "Dellorto 17.5": {
+      "preset": "carb_street_small",
+      "brand": "Dellorto",
+      "carb_range": "17.5mm"
+    },
+    "PHVA 17.5": {
+      "preset": "carb_street_small",
+      "brand": "Dellorto",
+      "carb_range": "17.5mm"
+    },
+    "Originele variateur": {
+      "preset": "variator_original",
+      "brand": "OEM"
+    },
+    "Originele krukas": {
+      "preset": "crank_reinforced",
+      "brand": "OEM",
+      "tier": "original",
+      "klasse": "Origineel",
+      "quality": "OEM"
+    },
+    "Originele ontsteking": {
+      "preset": "ignition_original",
+      "brand": "OEM"
+    },
+    "Originele inlaat": {
+      "preset": "intake_original",
+      "brand": "OEM"
+    },
+    "Originele koppeling": {
+      "preset": "clutch_original",
+      "brand": "OEM"
+    },
+    "Malossi 172": {
+      "preset": "cylinder_race_highend",
+      "brand": "Malossi",
+      "expected_use": "Runner/180cc straat-race"
+    },
+    "Athena": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Athena"
+    },
+    "Parmakit": {
+      "preset": "cylinder_race_highend",
+      "brand": "Parmakit"
+    },
+    "Top Performances": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Top Performances"
+    },
+    "BGM Pro 70": {
+      "preset": "cylinder_sport_polini",
+      "brand": "BGM"
+    },
+    "Metrakit Pro Race": {
+      "preset": "cylinder_race_highend",
+      "brand": "Metrakit"
+    },
+    "Metrakit Hand Made": {
+      "preset": "cylinder_race_highend",
+      "brand": "Metrakit"
+    },
+    "Malossi Replica": {
+      "preset": "cylinder_sport_malossi",
+      "brand": "Malossi"
+    },
+    "Polini 94cc": {
+      "preset": "cylinder_race_highend",
+      "brand": "Polini",
+      "expected_top_speed": "115-145 km/u"
+    },
+    "Malossi 80cc": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Malossi"
+    },
+    "Yasuni Z": {
+      "preset": "exhaust_sport",
+      "brand": "Yasuni"
+    },
+    "Yasuni C20": {
+      "preset": "exhaust_race",
+      "brand": "Yasuni"
+    },
+    "Yasuni Carrera": {
+      "preset": "exhaust_race",
+      "brand": "Yasuni"
+    },
+    "PM Tuning": {
+      "preset": "exhaust_race",
+      "brand": "PM Tuning"
+    },
+    "JollyMoto": {
+      "preset": "exhaust_race",
+      "brand": "JollyMoto"
+    },
+    "Tecnigas": {
+      "preset": "exhaust_street",
+      "brand": "Tecnigas"
+    },
+    "Stage6 R1400": {
+      "preset": "exhaust_race",
+      "brand": "Stage6"
+    },
+    "Stage6 R1200": {
+      "preset": "exhaust_race",
+      "brand": "Stage6"
+    },
+    "Simonini": {
+      "preset": "exhaust_sport",
+      "brand": "Simonini"
+    },
+    "Arrow": {
+      "preset": "exhaust_street",
+      "brand": "Arrow"
+    },
+    "Dellorto PHBG": {
+      "preset": "carb_sport",
+      "brand": "Dellorto"
+    },
+    "PWK19": {
+      "preset": "carb_sport",
+      "brand": "Keihin-style",
+      "carb_range": "19mm"
+    },
+    "PWK26": {
+      "preset": "carb_race",
+      "brand": "Keihin-style",
+      "carb_range": "26mm"
+    },
+    "PHBL": {
+      "preset": "carb_sport",
+      "brand": "Dellorto"
+    },
+    "VHSB": {
+      "preset": "carb_race",
+      "brand": "Dellorto"
+    },
+    "VHST": {
+      "preset": "carb_race",
+      "brand": "Dellorto"
+    },
+    "PHBH": {
+      "preset": "carb_race",
+      "brand": "Dellorto"
+    },
+    "VHST 28": {
+      "preset": "carb_race",
+      "brand": "Dellorto",
+      "carb_range": "28mm"
+    },
+    "Stage6 R/T Variateur": {
+      "preset": "variator_race",
+      "brand": "Stage6"
+    },
+    "MHR Overrange": {
+      "preset": "variator_race",
+      "brand": "Malossi"
+    },
+    "Polini Evolution Overrange": {
+      "preset": "variator_race",
+      "brand": "Polini"
+    },
+    "Doppler Endurance": {
+      "preset": "crank_reinforced",
+      "brand": "Doppler"
+    },
+    "Mazzucchelli": {
+      "preset": "crank_reinforced",
+      "brand": "Mazzucchelli"
+    },
+    "Tameni": {
+      "preset": "crank_reinforced",
+      "brand": "Tameni"
+    },
+    "BGM Pro Race": {
+      "preset": "crank_race",
+      "brand": "BGM"
+    },
+    "Malossi MHR RHQ": {
+      "preset": "crank_race",
+      "brand": "Malossi"
+    },
+    "Stage6 R/T krukas": {
+      "preset": "crank_race",
+      "brand": "Stage6"
+    },
+    "Selettra": {
+      "preset": "ignition_race",
+      "brand": "Selettra"
+    },
+    "MVT": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "PVL": {
+      "preset": "ignition_race",
+      "brand": "PVL"
+    },
+    "IDM": {
+      "preset": "ignition_original",
+      "brand": "IDM"
+    },
+    "MVT Premium": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "MVT Digital Direct": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "Stage6 VForce": {
+      "preset": "intake_race",
+      "brand": "Stage6"
+    },
+    "VL16": {
+      "preset": "intake_race",
+      "brand": "Malossi"
+    },
+    "Stage6 reed": {
+      "preset": "intake_sport",
+      "brand": "Stage6"
+    },
+    "Malossi Delta Clutch": {
+      "preset": "clutch_sport",
+      "brand": "Malossi"
+    },
+    "Delta Clutch": {
+      "preset": "clutch_sport",
+      "brand": "Malossi"
+    },
+    "Fly Clutch": {
+      "preset": "clutch_sport",
+      "brand": "Malossi"
+    },
+    "Stage6 Torque Control": {
+      "preset": "clutch_race",
+      "brand": "Stage6"
+    },
+    "Polini 2G": {
+      "preset": "clutch_race",
+      "brand": "Polini"
+    },
+    "Polini 3G": {
+      "preset": "clutch_race",
+      "brand": "Polini"
+    },
+    "Malossi Sport 70 Piaggio": {
+      "preset": "cylinder_sport_malossi",
+      "brand": "Malossi"
+    },
+    "Malossi Sport 70 Minarelli": {
+      "preset": "cylinder_sport_malossi",
+      "brand": "Malossi"
+    },
+    "Malossi Sport 70 AC": {
+      "preset": "cylinder_sport_malossi",
+      "brand": "Malossi"
+    },
+    "Malossi Sport 70 LC": {
+      "preset": "cylinder_sport_malossi",
+      "brand": "Malossi"
+    },
+    "Malossi Sport 172 Runner": {
+      "preset": "cylinder_sport_malossi",
+      "brand": "Malossi"
+    },
+    "Polini Sport 70 Piaggio": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Polini"
+    },
+    "Polini Sport 70 Minarelli": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Polini"
+    },
+    "Polini Corsa 70 Piaggio": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Polini"
+    },
+    "Polini Corsa 70 Minarelli": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Polini"
+    },
+    "Polini Sport 94 Runner": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Polini"
+    },
+    "Stage6 Streetrace 70": {
+      "preset": "cylinder_race_highend",
+      "brand": "Stage6"
+    },
+    "Stage6 Racing Modular 70": {
+      "preset": "cylinder_race_highend",
+      "brand": "Stage6"
+    },
+    "Stage6 R/T 70 Piaggio": {
+      "preset": "cylinder_race_highend",
+      "brand": "Stage6"
+    },
+    "Stage6 R/T 70 Minarelli": {
+      "preset": "cylinder_race_highend",
+      "brand": "Stage6"
+    },
+    "Stage6 Big Racing 77": {
+      "preset": "cylinder_race_highend",
+      "brand": "Stage6"
+    },
+    "Airsal Sport 70 Piaggio": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Airsal"
+    },
+    "Airsal Sport 70 Minarelli": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Airsal"
+    },
+    "Airsal T6 70 Piaggio": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Airsal"
+    },
+    "Airsal T6 70 Minarelli": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Airsal"
+    },
+    "Airsal Xtreme 70": {
+      "preset": "cylinder_sport_polini",
+      "brand": "Airsal"
+    },
+    "Yasuni R Piaggio": {
+      "preset": "exhaust_sport",
+      "brand": "Yasuni"
+    },
+    "Yasuni R Minarelli": {
+      "preset": "exhaust_sport",
+      "brand": "Yasuni"
+    },
+    "Yasuni Z Piaggio": {
+      "preset": "exhaust_sport",
+      "brand": "Yasuni"
+    },
+    "Yasuni C16 Piaggio": {
+      "preset": "exhaust_sport",
+      "brand": "Yasuni"
+    },
+    "Yasuni C16 Minarelli": {
+      "preset": "exhaust_sport",
+      "brand": "Yasuni"
+    },
+    "Stage6 R1200 Piaggio": {
+      "preset": "exhaust_race",
+      "brand": "Stage6"
+    },
+    "Stage6 R1400 Piaggio": {
+      "preset": "exhaust_race",
+      "brand": "Stage6"
+    },
+    "Stage6 R/T Piaggio": {
+      "preset": "exhaust_race",
+      "brand": "Stage6"
+    },
+    "Stage6 R1200 Minarelli": {
+      "preset": "exhaust_race",
+      "brand": "Stage6"
+    },
+    "Stage6 R1400 Minarelli": {
+      "preset": "exhaust_race",
+      "brand": "Stage6"
+    },
+    "Dellorto PHBG 19": {
+      "preset": "carb_sport",
+      "brand": "Dellorto"
+    },
+    "Dellorto PHBG 21": {
+      "preset": "carb_sport",
+      "brand": "Dellorto"
+    },
+    "Dellorto PHBL 24": {
+      "preset": "carb_sport",
+      "brand": "Dellorto"
+    },
+    "Dellorto PHBH 26": {
+      "preset": "carb_sport",
+      "brand": "Dellorto"
+    },
+    "Dellorto VHST 28": {
+      "preset": "carb_sport",
+      "brand": "Dellorto"
+    },
+    "Malossi Multivar 2000 Piaggio": {
+      "preset": "variator_sport",
+      "brand": "Malossi"
+    },
+    "Malossi Multivar 2000 Minarelli": {
+      "preset": "variator_sport",
+      "brand": "Malossi"
+    },
+    "Malossi Overrange Piaggio": {
+      "preset": "variator_sport",
+      "brand": "Malossi"
+    },
+    "Malossi Overrange Minarelli": {
+      "preset": "variator_sport",
+      "brand": "Malossi"
+    },
+    "Malossi MHR Variateur": {
+      "preset": "variator_sport",
+      "brand": "Malossi"
+    },
+    "BGM Pro Piaggio": {
+      "preset": "crank_reinforced",
+      "brand": "BGM"
+    },
+    "BGM Pro Minarelli": {
+      "preset": "crank_reinforced",
+      "brand": "BGM"
+    },
+    "BGM Big Bore Runner": {
+      "preset": "crank_reinforced",
+      "brand": "BGM"
+    },
+    "BGM Evo Piaggio": {
+      "preset": "crank_reinforced",
+      "brand": "BGM"
+    },
+    "BGM Evo Minarelli": {
+      "preset": "crank_reinforced",
+      "brand": "BGM"
+    },
+    "MVT Premium Piaggio": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "MVT Premium Minarelli": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "MVT Digital Direct Piaggio": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "MVT Digital Direct Minarelli": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "MVT Inner Rotor Race": {
+      "preset": "ignition_race",
+      "brand": "MVT"
+    },
+    "Malossi VL13 Piaggio": {
+      "preset": "intake_sport",
+      "brand": "Malossi"
+    },
+    "Malossi VL13 Minarelli": {
+      "preset": "intake_sport",
+      "brand": "Malossi"
+    },
+    "Malossi VL14 Piaggio": {
+      "preset": "intake_sport",
+      "brand": "Malossi"
+    },
+    "Malossi VL14 Minarelli": {
+      "preset": "intake_sport",
+      "brand": "Malossi"
+    },
+    "Malossi VL16 Piaggio": {
+      "preset": "intake_sport",
+      "brand": "Malossi"
+    },
+    "Polini 2G Piaggio": {
+      "preset": "clutch_race",
+      "brand": "Polini"
+    },
+    "Polini 2G Minarelli": {
+      "preset": "clutch_race",
+      "brand": "Polini"
+    },
+    "Polini 3G Piaggio": {
+      "preset": "clutch_race",
+      "brand": "Polini"
+    },
+    "Polini 3G Minarelli": {
+      "preset": "clutch_race",
+      "brand": "Polini"
+    },
+    "Polini Speed Clutch": {
+      "preset": "clutch_race",
+      "brand": "Polini"
+    },
+    "Malossi Sport 70 MK2": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi Sport 70 Zip": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi Sport 70 NRG": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi Sport 70 Runner": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi Sport 70 Typhoon": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi MHR Replica 70 Zip": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi MHR Replica 70 NRG": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi MHR Replica 70 Runner": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi MHR Team 70 Zip": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Malossi MHR Team 70 NRG": {
+      "brand": "Malossi",
+      "preset": "cylinder_sport_malossi"
+    },
+    "Polini Sport 70 Zip": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Sport 70 NRG": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Sport 70 Runner": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Corsa 70 Zip": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Corsa 70 NRG": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Corsa 70 Runner": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Evolution 70 Zip": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Evolution 70 NRG": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Evolution 70 Runner": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Polini Evolution 94 Runner": {
+      "brand": "Polini",
+      "preset": "cylinder_sport_polini"
+    },
+    "Stage6 Streetrace 70 Zip": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 Streetrace 70 NRG": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 Racing 70 Zip": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 Racing 70 NRG": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 Racing 70 Runner": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 R/T 70 Zip": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 R/T 70 NRG": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 R/T 70 Runner": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 Big Racing 77 Zip": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Stage6 Big Racing 77 NRG": {
+      "brand": "Stage6",
+      "preset": "cylinder_race_highend"
+    },
+    "Airsal Sport 70 Zip": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal Sport 70 NRG": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal Sport 70 Runner": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal T6 70 Zip": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal T6 70 NRG": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal T6 70 Runner": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal Xtreme 70 Zip": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal Xtreme 70 NRG": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Airsal Xtreme 70 Runner": {
+      "brand": "Airsal",
+      "preset": "cylinder_sport_polini"
+    },
+    "Yasuni R Zip": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni R NRG": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni R Runner": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni Z Zip": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni Z NRG": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni Z Runner": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni C16 Zip": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni C16 NRG": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Yasuni C16 Runner": {
+      "brand": "Yasuni",
+      "preset": "exhaust_sport"
+    },
+    "Stage6 R1200 Zip": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R1200 NRG": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R1200 Runner": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R1400 Zip": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R1400 NRG": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R1400 Runner": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R/T Zip": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R/T NRG": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "Stage6 R/T Runner": {
+      "brand": "Stage6",
+      "preset": "exhaust_race"
+    },
+    "LeoVince TT Zip": {
+      "brand": "LeoVince",
+      "preset": "exhaust_street"
+    },
+    "LeoVince TT NRG": {
+      "brand": "LeoVince",
+      "preset": "exhaust_street"
+    },
+    "LeoVince ZX Zip": {
+      "brand": "LeoVince",
+      "preset": "exhaust_street"
+    },
+    "LeoVince ZX NRG": {
+      "brand": "LeoVince",
+      "preset": "exhaust_street"
+    },
+    "LeoVince ZX Runner": {
+      "brand": "LeoVince",
+      "preset": "exhaust_street"
+    },
+    "LeoVince Touring Zip": {
+      "brand": "LeoVince",
+      "preset": "exhaust_street"
+    },
+    "LeoVince Touring NRG": {
+      "brand": "LeoVince",
+      "preset": "exhaust_street"
+    },
+    "Dellorto PHVA 14": {
+      "brand": "Dellorto",
+      "preset": "carb_street_small"
+    },
+    "Dellorto PHVA 17.5 Zip": {
+      "brand": "Dellorto",
+      "preset": "carb_street_small"
+    },
+    "Dellorto PHVA 17.5 NRG": {
+      "brand": "Dellorto",
+      "preset": "carb_street_small"
+    },
+    "Dellorto PHBG 19 Zip": {
+      "brand": "Dellorto",
+      "preset": "carb_street_small"
+    },
+    "Dellorto PHBG 19 NRG": {
+      "brand": "Dellorto",
+      "preset": "carb_street_small"
+    },
+    "Dellorto PHBG 21 Zip": {
+      "brand": "Dellorto",
+      "preset": "carb_street_small"
+    },
+    "Dellorto PHBG 21 NRG": {
+      "brand": "Dellorto",
+      "preset": "carb_street_small"
+    },
+    "PWK PWK19 Zip": {
+      "brand": "PWK",
+      "preset": "carb_sport"
+    },
+    "PWK PWK19 NRG": {
+      "brand": "PWK",
+      "preset": "carb_sport"
+    },
+    "PWK PWK21 Zip": {
+      "brand": "PWK",
+      "preset": "carb_sport"
+    },
+    "PWK PWK21 NRG": {
+      "brand": "PWK",
+      "preset": "carb_sport"
+    },
+    "PWK PWK24 Zip": {
+      "brand": "PWK",
+      "preset": "carb_sport"
+    },
+    "PWK PWK24 NRG": {
+      "brand": "PWK",
+      "preset": "carb_sport"
+    },
+    "PWK PWK26 Zip": {
+      "brand": "PWK",
+      "preset": "carb_race"
+    },
+    "PWK PWK26 NRG": {
+      "brand": "PWK",
+      "preset": "carb_race"
+    },
+    "PWK PWK28 Zip": {
+      "brand": "PWK",
+      "preset": "carb_race"
+    },
+    "PWK PWK28 NRG": {
+      "brand": "PWK",
+      "preset": "carb_race"
+    },
+    "PWK PWK30 Zip": {
+      "brand": "PWK",
+      "preset": "carb_race"
+    },
+    "PWK PWK30 NRG": {
+      "brand": "PWK",
+      "preset": "carb_race"
+    },
+    "Malossi Multivar Zip": {
+      "brand": "Malossi",
+      "preset": "variator_sport"
+    },
+    "Malossi Multivar NRG": {
+      "brand": "Malossi",
+      "preset": "variator_sport"
+    },
+    "Malossi Multivar Runner": {
+      "brand": "Malossi",
+      "preset": "variator_sport"
+    },
+    "Malossi Ventilvar Zip": {
+      "brand": "Malossi",
+      "preset": "variator_sport"
+    },
+    "Malossi Ventilvar NRG": {
+      "brand": "Malossi",
+      "preset": "variator_sport"
+    },
+    "Polini Hi-Speed Zip": {
+      "brand": "Polini",
+      "preset": "variator_sport"
+    },
+    "Polini Hi-Speed NRG": {
+      "brand": "Polini",
+      "preset": "variator_sport"
+    },
+    "Polini Hi-Speed Runner": {
+      "brand": "Polini",
+      "preset": "variator_sport"
+    },
+    "Polini Evolution Variator Zip": {
+      "brand": "Polini",
+      "preset": "variator_sport"
+    },
+    "Polini Evolution Variator NRG": {
+      "brand": "Polini",
+      "preset": "variator_sport"
+    },
+    "Stage6 R/T Variator Zip": {
+      "brand": "Stage6",
+      "preset": "variator_race"
+    },
+    "Stage6 R/T Variator NRG": {
+      "brand": "Stage6",
+      "preset": "variator_race"
+    },
+    "Stage6 Oversize Zip": {
+      "brand": "Stage6",
+      "preset": "variator_race"
+    },
+    "Stage6 Oversize NRG": {
+      "brand": "Stage6",
+      "preset": "variator_race"
+    },
+    "Stage6 Oversize Runner": {
+      "brand": "Stage6",
+      "preset": "variator_race"
+    },
+    "BGM Pro Zip": {
+      "brand": "BGM",
+      "preset": "crank_reinforced"
+    },
+    "BGM Pro NRG": {
+      "brand": "BGM",
+      "preset": "crank_reinforced"
+    },
+    "BGM Pro Runner": {
+      "brand": "BGM",
+      "preset": "crank_reinforced"
+    },
+    "BGM Big Bore Zip": {
+      "brand": "BGM",
+      "preset": "crank_reinforced"
+    },
+    "BGM Big Bore NRG": {
+      "brand": "BGM",
+      "preset": "crank_reinforced"
+    },
+    "Stage6 R/T Crank Zip": {
+      "brand": "Stage6",
+      "preset": "crank_race"
+    },
+    "Stage6 R/T Crank NRG": {
+      "brand": "Stage6",
+      "preset": "crank_race"
+    },
+    "Stage6 R/T Crank Runner": {
+      "brand": "Stage6",
+      "preset": "crank_race"
+    },
+    "Stage6 HPC Zip": {
+      "brand": "Stage6",
+      "preset": "crank_race"
+    },
+    "Stage6 HPC NRG": {
+      "brand": "Stage6",
+      "preset": "crank_race"
+    },
+    "MVT Premium Zip": {
+      "brand": "MVT",
+      "preset": "ignition_race"
+    },
+    "MVT Premium NRG": {
+      "brand": "MVT",
+      "preset": "ignition_race"
+    },
+    "MVT Premium Runner": {
+      "brand": "MVT",
+      "preset": "ignition_race"
+    },
+    "MVT DD Zip": {
+      "brand": "MVT",
+      "preset": "ignition_race"
+    },
+    "MVT DD NRG": {
+      "brand": "MVT",
+      "preset": "ignition_race"
+    },
+    "MVT DD Runner": {
+      "brand": "MVT",
+      "preset": "ignition_race"
+    },
+    "Malossi VL13 Zip": {
+      "brand": "Malossi",
+      "preset": "intake_sport"
+    },
+    "Malossi VL13 NRG": {
+      "brand": "Malossi",
+      "preset": "intake_sport"
+    },
+    "Malossi VL13 Runner": {
+      "brand": "Malossi",
+      "preset": "intake_sport"
+    },
+    "Malossi VL14 Zip": {
+      "brand": "Malossi",
+      "preset": "intake_sport"
+    },
+    "Malossi VL14 NRG": {
+      "brand": "Malossi",
+      "preset": "intake_sport"
+    },
+    "Malossi VL14 Runner": {
+      "brand": "Malossi",
+      "preset": "intake_sport"
+    },
+    "Moto Tassinari VForce3 Zip": {
+      "brand": "Moto Tassinari",
+      "preset": "intake_race"
+    },
+    "Moto Tassinari VForce3 NRG": {
+      "brand": "Moto Tassinari",
+      "preset": "intake_race"
+    },
+    "Moto Tassinari VForce3 Runner": {
+      "brand": "Moto Tassinari",
+      "preset": "intake_race"
+    },
+    "Moto Tassinari VForce4 Zip": {
+      "brand": "Moto Tassinari",
+      "preset": "intake_race"
+    },
+    "Moto Tassinari VForce4 NRG": {
+      "brand": "Moto Tassinari",
+      "preset": "intake_race"
+    },
+    "Moto Tassinari VForce4 Runner": {
+      "brand": "Moto Tassinari",
+      "preset": "intake_race"
+    },
+    "Stage6 Torque Control Zip": {
+      "brand": "Stage6",
+      "preset": "clutch_race"
+    },
+    "Stage6 Torque Control NRG": {
+      "brand": "Stage6",
+      "preset": "clutch_race"
+    },
+    "Stage6 Torque Control Runner": {
+      "brand": "Stage6",
+      "preset": "clutch_race"
+    },
+    "Stage6 R/T Clutch Zip": {
+      "brand": "Stage6",
+      "preset": "clutch_race"
+    },
+    "Stage6 R/T Clutch NRG": {
+      "brand": "Stage6",
+      "preset": "clutch_race"
+    },
+    "Malossi Delta Clutch Zip": {
+      "brand": "Malossi",
+      "preset": "clutch_sport"
+    },
+    "Malossi Delta Clutch NRG": {
+      "brand": "Malossi",
+      "preset": "clutch_sport"
+    },
+    "Malossi Delta Clutch Runner": {
+      "brand": "Malossi",
+      "preset": "clutch_sport"
+    },
+    "Malossi Fly Clutch Zip": {
+      "brand": "Malossi",
+      "preset": "clutch_sport"
+    },
+    "Malossi Fly Clutch NRG": {
+      "brand": "Malossi",
+      "preset": "clutch_sport"
+    }
+  },
+  "builds": [
+    {
+      "name": "Complete sportsetup",
+      "required_parts_any": [
+        "Malossi Sport",
+        "Polini Sport",
+        "Polini Corsa",
+        "Airsal Sport",
+        "DR Evolution",
+        "Stage6 Sport"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "Yasuni R",
+          "Yasuni Z",
+          "Yasuni C16",
+          "Stage6 Pro",
+          "Polini For Race"
+        ],
+        "Carburateurs": [
+          "PWK19",
+          "PWK21",
+          "PWK24",
+          "Dellorto PHBG"
+        ],
+        "Variateurs": [
+          "Malossi Multivar",
+          "Polini Hi-Speed",
+          "Stage6 Sport Pro"
+        ]
+      },
+      "min_categories": 3,
+      "conclusion": [
+        "Waarschijnlijk een nette sportsetup.",
+        "Geschikt voor straatgebruik.",
+        "Bevat meerdere kwaliteitsonderdelen."
+      ]
+    },
+    {
+      "name": "Race setup",
+      "required_parts_any": [
+        "Malossi MHR",
+        "Malossi MHR Team",
+        "Polini Evolution",
+        "Stage6 R/T",
+        "Stage6 Racing"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "Yasuni C21",
+          "Yasuni C20",
+          "Stage6 R1400",
+          "Stage6 R1200",
+          "Stage6 R/T",
+          "Polini For Race"
+        ],
+        "Carburateurs": [
+          "PWK26",
+          "PWK28",
+          "PWK30"
+        ],
+        "Variateurs": [
+          "Overrange",
+          "Stage6 R/T"
+        ]
+      },
+      "min_categories": 3,
+      "conclusion": [
+        "Waarschijnlijk een racegerichte setup.",
+        "Meer gericht op prestaties dan dagelijks straatgebruik.",
+        "Bevat meerdere hoogtoerige onderdelen."
+      ]
+    }
+  ],
+  "setup_profiles": [
+    {
+      "name": "Race",
+      "label": "Race setup",
+      "priority": 100,
+      "required_parts_any": [
+        "Malossi MHR",
+        "Malossi MHR Team",
+        "Polini Evolution",
+        "Stage6 R/T",
+        "Stage6 Racing"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "Yasuni C21",
+          "Yasuni C20",
+          "Stage6 R1400",
+          "Stage6 R1200",
+          "Stage6 R/T",
+          "Polini For Race"
+        ],
+        "Carburateurs": [
+          "PWK26",
+          "PWK28",
+          "PWK30"
+        ],
+        "Variateurs": [
+          "Overrange",
+          "Stage6 R/T"
+        ]
+      },
+      "min_categories": 3,
+      "summary": "Deze scooter lijkt een race-georienteerde setup te hebben.",
+      "conclusion": [
+        "Waarschijnlijk een racegerichte setup.",
+        "Meer gericht op prestaties dan dagelijks straatgebruik.",
+        "Bevat meerdere hoogtoerige onderdelen."
+      ]
+    },
+    {
+      "name": "Sportsetup",
+      "label": "70cc Sport",
+      "priority": 80,
+      "required_parts_any": [
+        "Malossi Sport",
+        "Polini Sport",
+        "Polini Corsa",
+        "Airsal Sport",
+        "DR Evolution",
+        "Stage6 Sport"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "Yasuni R",
+          "Yasuni Z",
+          "Yasuni C16",
+          "Stage6 Pro",
+          "Polini For Race"
+        ],
+        "Carburateurs": [
+          "PWK19",
+          "PWK21",
+          "PWK24",
+          "Dellorto PHBG"
+        ],
+        "Variateurs": [
+          "Malossi Multivar",
+          "Polini Hi-Speed",
+          "Stage6 Sport Pro"
+        ]
+      },
+      "min_categories": 3,
+      "summary": "Deze scooter lijkt een sportief opgebouwde straatsetup te hebben.",
+      "conclusion": [
+        "Waarschijnlijk een nette sportsetup.",
+        "Geschikt voor straatgebruik.",
+        "Bevat meerdere kwaliteitsonderdelen."
+      ]
+    },
+    {
+      "name": "Milde straatsetup",
+      "label": "Milde straatsetup",
+      "priority": 60,
+      "required_parts_any": [
+        "Originele cilinder",
+        "50cc standaard"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "LeoVince SP3",
+          "LeoVince Touring",
+          "Sito Plus",
+          "Tecnigas Silent Pro"
+        ],
+        "Carburateurs": [
+          "Dellorto 17.5",
+          "PHVA 17.5",
+          "PWK19"
+        ]
+      },
+      "min_categories": 2,
+      "summary": "Deze scooter lijkt een milde straatsetup te hebben.",
+      "conclusion": [
+        "Waarschijnlijk een milde straatsetup.",
+        "Nog gericht op dagelijks gebruik.",
+        "Controleer vooral de afstelling en slijtage van verbruiksdelen."
+      ]
+    },
+    {
+      "name": "Origineel",
+      "label": "Origineel",
+      "priority": 40,
+      "required_parts_any": [
+        "Originele cilinder",
+        "50cc standaard"
+      ],
+      "requirements": {
+        "Carburateurs": [
+          "Dellorto 12",
+          "PHVA 12",
+          "Dellorto 17.5",
+          "PHVA 17.5"
+        ],
+        "Uitlaten": [
+          "Originele uitlaat",
+          "Sito Plus",
+          "LeoVince SP3"
+        ]
+      },
+      "min_categories": 2,
+      "summary": "Deze scooter lijkt grotendeels origineel opgebouwd te zijn.",
+      "conclusion": [
+        "Waarschijnlijk een grotendeels originele setup.",
+        "Geschikt voor normaal straatgebruik.",
+        "Controleer of de advertentiebeschrijving overeenkomt met de gemonteerde delen."
+      ]
+    },
+    {
+      "name": "Circuit",
+      "label": "Circuit",
+      "priority": 130,
+      "required_parts_any": [
+        "Malossi MHR Team",
+        "Stage6 R/T",
+        "Parmakit W-Force",
+        "Bidalot Racing",
+        "Hebo Manston"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "Stage6 R/T",
+          "Voca Sabotage",
+          "Roost Exhaust"
+        ],
+        "Carburateurs": [
+          "PWK34",
+          "VHSB 34"
+        ],
+        "Variateurs": [
+          "Malossi MHR Overrange",
+          "Overrange",
+          "Stage6 Oversize"
+        ]
+      },
+      "min_categories": 3,
+      "summary": "Deze scooter lijkt opgebouwd voor circuit- of sprintgebruik.",
+      "conclusion": [
+        "Waarschijnlijk een uitgesproken circuitsetup.",
+        "Meer geschikt voor hoogtoerig gebruik dan voor dagelijks rijden.",
+        "Controleer of koeling, ontsteking en transmissie hierop zijn aangepast."
+      ]
+    },
+    {
+      "name": "Sprint",
+      "label": "Sprint",
+      "priority": 120,
+      "required_parts_any": [
+        "Malossi MHR Team",
+        "Stage6 R/T",
+        "Parmakit W-Force",
+        "Bidalot Racing",
+        "Hebo Manston"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "Stage6 R/T",
+          "Stage6 R1400",
+          "Voca Sabotage",
+          "Roost Exhaust"
+        ],
+        "Carburateurs": [
+          "PWK30",
+          "PWK32",
+          "PWK34",
+          "VHSB 34"
+        ],
+        "Variateurs": [
+          "Malossi MHR Overrange",
+          "Overrange",
+          "Stage6 Oversize"
+        ]
+      },
+      "min_categories": 3,
+      "summary": "Deze scooter lijkt een sprintgerichte setup te hebben.",
+      "conclusion": [
+        "Waarschijnlijk een sprintgerichte setup.",
+        "Meer gericht op maximale prestaties dan op straatcomfort.",
+        "Controleer of de interne blokopbouw dit niveau ondersteunt."
+      ]
+    },
+    {
+      "name": "Mid-race",
+      "label": "Mid-race",
+      "priority": 90,
+      "required_parts_any": [
+        "Malossi MHR Replica",
+        "Airsal T6",
+        "Stage6 Racing",
+        "Top Performances Due Plus",
+        "Hebo Manston Replica",
+        "Metrakit Pro Race"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "Yasuni C16",
+          "Yasuni C20",
+          "Stage6 R1200",
+          "Stage6 Shot V4",
+          "Metrakit Pro Race Exhaust"
+        ],
+        "Carburateurs": [
+          "PWK24",
+          "PWK26",
+          "VHST 24",
+          "VHST 26"
+        ],
+        "Variateurs": [
+          "Stage6 Sport Pro",
+          "Stage6 R/T Variator",
+          "Overrange"
+        ]
+      },
+      "min_categories": 3,
+      "summary": "Deze scooter lijkt een mid-race setup te hebben.",
+      "conclusion": [
+        "Waarschijnlijk een stevige mid-race setup.",
+        "Sneller en gevoeliger dan een gewone straatsetup.",
+        "Controleer goed hoe het blok is opgebouwd en afgesteld."
+      ]
+    },
+    {
+      "name": "Straatsetup",
+      "label": "Straatsetup",
+      "priority": 70,
+      "required_parts_any": [
+        "Stage6 Streetrace",
+        "DR 50",
+        "TNT 70",
+        "Naraku 70"
+      ],
+      "requirements": {
+        "Uitlaten": [
+          "LeoVince TT",
+          "LeoVince ZX",
+          "Tecnigas Next R",
+          "Giannelli Reverse",
+          "Malossi Wild Lion"
+        ],
+        "Carburateurs": [
+          "Dellorto 17.5",
+          "PHVA 17.5",
+          "Dellorto 19",
+          "PWK19"
+        ],
+        "Variateurs": [
+          "Originele variateur",
+          "Malossi Multivar",
+          "Polini Hi-Speed"
+        ]
+      },
+      "min_categories": 2,
+      "summary": "Deze scooter lijkt een straatgerichte setup te hebben.",
+      "conclusion": [
+        "Waarschijnlijk een bruikbare straatsetup.",
+        "Nog redelijk geschikt voor dagelijks gebruik.",
+        "Controleer afstelling, compressie en onderhoudsstaat."
+      ]
+    }
+  ],
+  "revision_statuses": [
+    {
+      "name": "Complete revisie",
+      "priority": 100,
+      "required_count": 1,
+      "phrases": [
+        "volledig gereviseerd",
+        "complete revisie",
+        "nieuw blok opgebouwd",
+        "compleet opnieuw opgebouwd"
+      ]
+    },
+    {
+      "name": "Blokrevisie",
+      "priority": 80,
+      "required_count": 2,
+      "phrases": [
+        "nieuwe lagers",
+        "nieuwe keerringen",
+        "nieuwe krukas",
+        "blokrevisie"
+      ]
+    },
+    {
+      "name": "Top-end revisie",
+      "priority": 60,
+      "required_count": 1,
+      "phrases": [
+        "nieuwe zuiger",
+        "nieuwe cilinder",
+        "top end revisie",
+        "topend revisie"
+      ]
+    },
+    {
+      "name": "Deelrevisie",
+      "priority": 20,
+      "required_count": 1,
+      "phrases": [
+        "gereviseerd",
+        "onderhoud gehad",
+        "nieuw opgebouwd"
+      ]
+    }
+  ],
+  "defaults": {
+    "checks_by_type": {
+      "cilinder": [
+        "Controleer compressie.",
+        "Vraag naar de staat van zuiger en cilinder."
+      ],
+      "carburateur": [
+        "Vraag naar sproeiermaat en afstelling."
+      ],
+      "uitlaat": [
+        "Controleer op scheuren, deuken en loszittende veren."
+      ],
+      "krukas": [
+        "Controleer speling op de krukas."
+      ],
+      "membraan": [
+        "Controleer de staat van de membraamplaatjes."
+      ],
+      "variateur": [
+        "Controleer slijtage van rollen en variateurbus."
+      ],
+      "transmissie": [
+        "Controleer snaarslijtage en afstelling van de transmissie."
+      ],
+      "ontsteking": [
+        "Controleer of de ontsteking netjes is afgesteld."
+      ]
+    }
+  },
+  "rules": {
+    "originality_markers": [
+      "origineel",
+      "standaard"
+    ],
+    "originality_message": "Advertentie noemt originele scooter maar bevat tuningonderdelen.",
+    "50cc_large_carb_threshold": 28,
+    "50cc_large_carb_message": "50cc met grote carburateur is een ongebruikelijke combinatie."
+  },
+  "presets": {
+    "cylinder_sport_malossi": {
+      "type": "cilinder",
+      "klasse": "Sport",
+      "quality": "A-merk",
+      "tier": "sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Stage6 Pro",
+        "Polini For Race",
+        "Yasuni C16"
+      ],
+      "recommended_carbs": [
+        "PWK21",
+        "PWK24",
+        "Dellorto PHBG",
+        "Dellorto 17.5"
+      ],
+      "recommended_variators": [
+        "Malossi Multivar",
+        "Polini Hi-Speed",
+        "Stage6 Sport Pro"
+      ],
+      "expected_top_speed": "85-105 km/u",
+      "carb_range": "19-24mm",
+      "expected_use": "Straatgebruik",
+      "maintenance_checks": [
+        "Vraag wanneer de zuiger vervangen is.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een nette sportsetup.",
+        "Geschikt voor straatgebruik.",
+        "Bevat meerdere kwaliteitsonderdelen."
+      ]
+    },
+    "cylinder_sport_polini": {
+      "type": "cilinder",
+      "klasse": "Sport",
+      "quality": "A-merk",
+      "tier": "sport",
+      "recommended_exhausts": [
+        "Yasuni R",
+        "Yasuni C16",
+        "Stage6 Pro",
+        "Polini For Race"
+      ],
+      "recommended_carbs": [
+        "PWK21",
+        "PWK24",
+        "PWK26",
+        "Dellorto PHBG"
+      ],
+      "recommended_variators": [
+        "Malossi Multivar",
+        "Polini Hi-Speed",
+        "Stage6 Sport Pro"
+      ],
+      "expected_top_speed": "90-110 km/u",
+      "carb_range": "21-26mm",
+      "expected_use": "Sportief straatgebruik",
+      "maintenance_checks": [
+        "Vraag of de zuiger recent is gecontroleerd.",
+        "Controleer compressie."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een vlotte sportsetup.",
+        "Nog bruikbaar voor straatgebruik mits netjes afgesteld.",
+        "Bevat meerdere prestatieonderdelen."
+      ]
+    },
+    "cylinder_race_highend": {
+      "type": "cilinder",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "recommended_exhausts": [
+        "Yasuni C21",
+        "Yasuni C20",
+        "Stage6 R1400",
+        "Stage6 R/T",
+        "Polini For Race"
+      ],
+      "recommended_carbs": [
+        "PWK26",
+        "PWK28",
+        "PWK30",
+        "VHST 28"
+      ],
+      "recommended_variators": [
+        "Overrange",
+        "Stage6 R/T"
+      ],
+      "expected_top_speed": "110-145 km/u",
+      "carb_range": "26-30mm",
+      "expected_use": "Race of sprint",
+      "maintenance_checks": [
+        "Vraag wanneer de zuiger vervangen is.",
+        "Controleer compressie.",
+        "Vraag naar de afstelling op hoogtoerig gebruik."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een racegerichte setup.",
+        "Meer gericht op prestaties dan dagelijks straatgebruik.",
+        "Bevat meerdere hoogtoerige onderdelen."
+      ]
+    },
+    "cylinder_stock": {
+      "type": "cilinder",
+      "klasse": "Origineel",
+      "quality": "OEM",
+      "tier": "original",
+      "recommended_exhausts": [
+        "Originele uitlaat",
+        "Sito Plus",
+        "LeoVince SP3"
+      ],
+      "recommended_carbs": [
+        "Dellorto 12",
+        "PHVA 12",
+        "Dellorto 17.5",
+        "PHVA 17.5"
+      ],
+      "recommended_variators": [
+        "Originele variateur"
+      ],
+      "expected_top_speed": "45-70 km/u",
+      "carb_range": "12-17.5mm",
+      "expected_use": "Dagelijks straatgebruik",
+      "maintenance_checks": [
+        "Controleer compressie.",
+        "Vraag of de cilinder nog origineel is."
+      ],
+      "conclusion": [
+        "Waarschijnlijk een grotendeels originele setup.",
+        "Geschikt voor normaal straatgebruik.",
+        "Controleer of de advertentiebeschrijving overeenkomt met de gemonteerde delen."
+      ]
+    },
+    "exhaust_sport": {
+      "type": "uitlaat",
+      "klasse": "Sport",
+      "quality": "A-merk",
+      "tier": "sport",
+      "maintenance_checks": [
+        "Controleer op scheuren, deuken en loszittende veren."
+      ]
+    },
+    "exhaust_race": {
+      "type": "uitlaat",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "maintenance_checks": [
+        "Controleer op scheuren, deuken en loszittende veren.",
+        "Vraag of de uitlaat nog goed past bij de huidige timing."
+      ]
+    },
+    "exhaust_street": {
+      "type": "uitlaat",
+      "klasse": "Straat",
+      "quality": "Aftermarket",
+      "tier": "street",
+      "maintenance_checks": [
+        "Controleer op roest, scheuren en loszittende beugels."
+      ]
+    },
+    "carb_street_small": {
+      "type": "carburateur",
+      "klasse": "Straat",
+      "quality": "OEM/aftermarket",
+      "tier": "street",
+      "maintenance_checks": [
+        "Vraag naar sproeiermaat en afstelling.",
+        "Controleer stationair en choke."
+      ]
+    },
+    "carb_sport": {
+      "type": "carburateur",
+      "klasse": "Sport",
+      "quality": "Aftermarket",
+      "tier": "sport",
+      "maintenance_checks": [
+        "Vraag welke sproeier erin zit en of de afstelling klopt."
+      ]
+    },
+    "carb_race": {
+      "type": "carburateur",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "maintenance_checks": [
+        "Vraag welke sproeier erin zit en hoe de afstelling is gedaan."
+      ]
+    },
+    "variator_original": {
+      "type": "variateur",
+      "klasse": "Origineel",
+      "quality": "OEM",
+      "tier": "original",
+      "maintenance_checks": [
+        "Controleer slijtage van rollen en variateurbus."
+      ]
+    },
+    "variator_sport": {
+      "type": "variateur",
+      "klasse": "Sport",
+      "quality": "A-merk",
+      "tier": "sport",
+      "maintenance_checks": [
+        "Controleer slijtage van rollen en variateurbus."
+      ]
+    },
+    "variator_race": {
+      "type": "transmissie",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "maintenance_checks": [
+        "Controleer slijtage van snaar en poulies.",
+        "Vraag of de transmissie recent is afgesteld."
+      ]
+    },
+    "crank_reinforced": {
+      "type": "krukas",
+      "klasse": "Versterkt",
+      "quality": "A-merk",
+      "tier": "sport",
+      "maintenance_checks": [
+        "Controleer speling op de krukas.",
+        "Vraag of de lagers bij montage zijn vervangen."
+      ]
+    },
+    "crank_race": {
+      "type": "krukas",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "maintenance_checks": [
+        "Controleer speling op de krukas.",
+        "Vraag of de lagers bij montage zijn vervangen."
+      ]
+    },
+    "ignition_original": {
+      "type": "ontsteking",
+      "klasse": "Origineel",
+      "quality": "OEM",
+      "tier": "original",
+      "maintenance_checks": [
+        "Controleer of de ontsteking netjes is afgesteld."
+      ]
+    },
+    "ignition_race": {
+      "type": "ontsteking",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "maintenance_checks": [
+        "Controleer of de ontsteking netjes is afgesteld.",
+        "Vraag naar ontstekingstiming en bekabeling."
+      ]
+    },
+    "intake_original": {
+      "type": "inlaat",
+      "klasse": "Origineel",
+      "quality": "OEM",
+      "tier": "original",
+      "maintenance_checks": [
+        "Controleer op valse lucht en scheurtjes in de inlaat."
+      ]
+    },
+    "intake_sport": {
+      "type": "membraan",
+      "klasse": "Sport",
+      "quality": "Aftermarket",
+      "tier": "sport",
+      "maintenance_checks": [
+        "Controleer de staat van de membraamplaatjes."
+      ]
+    },
+    "intake_race": {
+      "type": "membraan",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "maintenance_checks": [
+        "Controleer de staat van de membraamplaatjes.",
+        "Controleer of de inlaat netjes is aangepast op de setup."
+      ]
+    },
+    "clutch_original": {
+      "type": "koppeling",
+      "klasse": "Origineel",
+      "quality": "OEM",
+      "tier": "original",
+      "maintenance_checks": [
+        "Controleer de staat van de koppelingsschoenen en drukveer."
+      ]
+    },
+    "clutch_sport": {
+      "type": "koppeling",
+      "klasse": "Sport",
+      "quality": "Aftermarket",
+      "tier": "sport",
+      "maintenance_checks": [
+        "Controleer de staat van de koppelingsschoenen en drukveer."
+      ]
+    },
+    "clutch_race": {
+      "type": "koppeling",
+      "klasse": "Race",
+      "quality": "High-end",
+      "tier": "race",
+      "maintenance_checks": [
+        "Controleer de staat van de koppelingsschoenen, veren en afstelling."
+      ]
+    }
+  }
+}
