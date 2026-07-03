@@ -61,6 +61,34 @@ async def test_notifier_sends_new_ads_when_score_meets_threshold(tmp_path, monke
 
 
 @pytest.mark.asyncio
+async def test_notifier_logs_duplicate_skip_reason(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("DEALBOT_TELEGRAM_BOT_TOKEN", "token")
+    monkeypatch.setenv("DEALBOT_TELEGRAM_CHAT_ID", "123")
+    database_manager = DatabaseManager(db_path=tmp_path / "telegram.db")
+    transport = StubTransport()
+    notifier = TelegramNotifier(database_manager=database_manager, transport=transport)
+    profile = Profile(
+        name="alerts", enabled=True, minimum_deal_score=70, search_query="piaggio zip sp"
+    )
+    ad = Ad(
+        title="Piaggio Zip SP",
+        url="https://example.com/dup-1",
+        price=950.0,
+    )
+    score = DealScore(advertisement_id=ad.url, score=90, breakdown={})
+
+    with caplog.at_level("INFO"):
+        assert await notifier.notify(ad, profile, score) is True
+        assert await notifier.notify(ad, profile, score) is False
+
+    assert notifier.last_notification_reason == "duplicate"
+    assert any("Already notified: NO" in record.message for record in caplog.records)
+    assert any("Already notified: YES" in record.message for record in caplog.records)
+    assert any("FINAL RESULT:" in record.message for record in caplog.records)
+    assert any("SKIPPED" in record.message for record in caplog.records)
+
+
+@pytest.mark.asyncio
 async def test_notifier_skips_duplicates_and_low_scores(tmp_path, monkeypatch):
     monkeypatch.setenv("DEALBOT_TELEGRAM_BOT_TOKEN", "token")
     monkeypatch.setenv("DEALBOT_TELEGRAM_CHAT_ID", "123")
@@ -200,58 +228,28 @@ async def test_notifier_message_contains_analyzer_sections_and_formats(tmp_path,
     assert len(transport.calls) == 1
     payload = transport.calls[0]["json"]
     text = str(payload["text"])
-    assert "📢 Nieuwe advertentie" in text
-    assert "Titel:\nPiaggio Zip SP 70cc" in text
-    assert "Prijs:\n€1.250" in text
-    assert "Locatie:\nRotterdam" in text
-    assert "🧠 Analyse" in text
-    assert "• Scooter: Piaggio Zip SP" in text
-    assert "🛵 Scooter\nPiaggio Zip SP" in text
-    assert "⚙️ Motorblok" in text
-    assert "• Motorblok: Piaggio" in text
-    assert "• Cilinderinhoud: 70cc" in text
-    assert "📦 Setup" in text
-    assert "• Waarschijnlijke setup: 70cc Sport" in text
-    assert "• Build class: Sportsetup" in text
-    assert "• Herkende build: Complete sportsetup" in text
-    assert "🏷 Merken" in text
+    assert "🛵 Scooter Piaggio Zip SP 70cc" in text
+    assert "💰 Prijs €1.250" in text
+    assert "📍 Locatie Rotterdam" in text
+    assert "🕒 Geplaatst Onbekend" in text
     assert "🔩 Onderdelen" in text
-    assert "🔧 Revisie" in text
-    assert "• Revisiestatus: Complete revisie" in text
-    assert "🛠 Onderhoud" in text
-    assert "🔍 Technische beoordeling" in text
-    assert "• Onderdelen lijken goed op elkaar afgestemd." in text
-    assert "📋 Controlepunten" in text
-    assert "• Vraag wanneer de zuiger vervangen is." in text
-    assert "• Controleer compressie." in text
-    assert "🧠 Technische conclusie" in text
-    assert "• Waarschijnlijk een nette sportsetup." in text
-    assert "• Geschikt voor straatgebruik." in text
-    assert "Malossi" in text
-    assert "• Sport cilinder" in text
-    assert "• Multivar" in text
-    assert "• Delta Clutch" in text
-    assert "• Malossi Sport" in text
-    assert "• Yasuni R" in text
-    assert "• PWK21" in text
-    assert "• Volledig gereviseerd" in text
-    assert "• Nieuwe lagers" in text
-    assert "• Nieuwe remmen" in text
-    assert "⚠️ Schade" in text
-    assert "Motorisch" in text
-    assert "• Loopt niet" in text
-    assert "Optisch" in text
-    assert "• Kappenschade" in text
-    assert "Papieren" in text
-    assert "• Geen kenteken" in text
-    assert "🚀 Prestaties" in text
-    assert "• Topsnelheid 110 km/u" in text
-    assert "• Rollerbank aanwezig" in text
-    assert "❗ Opmerkingen" in text
-    assert "• Verkoopreden: Rijbewijs" in text
-    assert "📖 Omschrijving" in text
-    assert "🔗 Link" in text
-    assert "⭐ Deal score" not in text
+    assert "- Malossi Sport [Sport]" in text
+    assert "- Yasuni R [Sport]" in text
+    assert "- PWK [Sport]" in text
+    assert "🔧 Onderhoud" in text
+    assert "- gereviseerd" in text
+    assert "- nieuwe lagers" in text
+    assert "⚠️ Problemen" in text
+    assert "- loopt niet" in text
+    assert "- geen kenteken" in text
+    assert "🧩 Ontbrekende info" in text
+    assert "📝 Samenvatting" in text
+    assert "- Onderdelen:" in text
+    assert "- Onderhoud:" in text
+    assert "- Problemen:" in text
+    assert "- Ontbrekende info:" in text
+    assert "🔗 https://example.com/zip" in text
+    assert "deal score" not in text.lower()
 
 
 @pytest.mark.asyncio
@@ -273,6 +271,7 @@ async def test_notifier_message_uses_safe_fallbacks_for_unknown_values(tmp_path,
 
     assert sent is True
     text = str(transport.calls[0]["json"]["text"])
-    assert "Prijs:\nOnbekend" in text
-    assert "Locatie:\nOnbekend" in text
-    assert "🛵 Scooter\nPiaggio Zip" in text
+    assert "💰 Prijs Onbekend" in text
+    assert "📍 Locatie Onbekend" in text
+    assert "🛵 Scooter Piaggio Zip" in text
+    assert "────────────" in text

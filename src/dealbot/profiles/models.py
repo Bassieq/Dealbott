@@ -7,15 +7,33 @@ from typing import Any
 @dataclass(slots=True)
 class Profile:
     name: str
+    source: str = "database"
     enabled: bool = True
     engine: str = "marktplaats"
+    priority: int = 0
+    vehicle_brands: list[str] = field(default_factory=list)
+    vehicle_models: list[str] = field(default_factory=list)
+    engine_types: list[str] = field(default_factory=list)
     search_query: str = ""
+    queries: list[str] = field(default_factory=list)
     search_keywords: list[str] = field(default_factory=list)
     include_keywords: list[str] = field(default_factory=list)
     exclude_keywords: list[str] = field(default_factory=list)
     exact_phrases: list[str] = field(default_factory=list)
+    required_keywords: list[str] = field(default_factory=list)
+    optional_keywords: list[str] = field(default_factory=list)
+    required_parts: list[str] = field(default_factory=list)
+    required_models: list[str] = field(default_factory=list)
+    required_brands: list[str] = field(default_factory=list)
     category: str | None = None
+    categories: list[str] = field(default_factory=list)
     condition: str | None = None
+    minimum_year: int | None = None
+    maximum_year: int | None = None
+    minimum_cc: int | None = None
+    maximum_cc: int | None = None
+    query_groups: dict[str, list[str]] = field(default_factory=dict)
+    keyword_groups: dict[str, list[str]] = field(default_factory=dict)
     location: str | None = None
     postal_code: str | None = None
     radius_km: int | None = None
@@ -38,12 +56,102 @@ class Profile:
     custom_tags: list[str] = field(default_factory=list)
 
     def effective_query(self) -> str:
-        if self.search_query.strip():
-            return self.search_query.strip()
+        queries = self.effective_queries()
+        if queries:
+            return queries[0]
+        return ""
+
+    def effective_queries(self) -> list[str]:
+        grouped = self.effective_query_groups()
+        queries: list[str] = []
+        for values in grouped.values():
+            queries.extend(values)
+
+        deduped = self._dedupe_queries(queries)
+        if deduped:
+            return deduped
+
         terms: list[str] = []
         terms.extend(self.include_keywords)
         terms.extend([f'"{phrase}"' for phrase in self.exact_phrases if phrase.strip()])
-        return " ".join([term.strip() for term in terms if term.strip()]).strip()
+        return self._dedupe_queries(terms)
+
+    def effective_query_groups(self) -> dict[str, list[str]]:
+        groups: dict[str, list[str]] = {}
+
+        for group_name, values in self.query_groups.items():
+            if not isinstance(values, list):
+                continue
+            normalized_name = str(group_name).strip()
+            if not normalized_name:
+                continue
+            groups.setdefault(normalized_name, [])
+            groups[normalized_name].extend(
+                self._dedupe_queries([
+                    value for value in values if isinstance(value, str)
+                ])
+            )
+
+        for group_name, values in self.keyword_groups.items():
+            if not isinstance(values, list):
+                continue
+            normalized_name = str(group_name).strip()
+            if not normalized_name:
+                continue
+            groups.setdefault(normalized_name, [])
+            groups[normalized_name].extend(
+                self._dedupe_queries([
+                    value for value in values if isinstance(value, str)
+                ])
+            )
+
+        if self.queries:
+            groups.setdefault("general", [])
+            groups["general"].extend(self._dedupe_queries(self.queries))
+
+        single = self.search_query.strip()
+        if single:
+            groups.setdefault("general", [])
+            groups["general"].append(single)
+
+        normalized: dict[str, list[str]] = {}
+        for group_name, values in groups.items():
+            deduped = self._dedupe_queries(values)
+            if deduped:
+                normalized[group_name] = deduped
+        return normalized
+
+    def _queries_from_groups(self, group_source: dict[str, list[str]]) -> list[str]:
+        if not group_source:
+            return []
+
+        generated: list[str] = []
+        for group_name, values in group_source.items():
+            del group_name
+            if not isinstance(values, list):
+                continue
+            for value in values:
+                if not isinstance(value, str):
+                    continue
+                clean = value.strip()
+                if clean:
+                    generated.append(clean)
+
+        return generated
+
+    def _dedupe_queries(self, queries: list[str]) -> list[str]:
+        deduped: list[str] = []
+        seen: set[str] = set()
+        for query in queries:
+            clean = " ".join(query.split()).strip()
+            if not clean:
+                continue
+            marker = clean.lower()
+            if marker in seen:
+                continue
+            seen.add(marker)
+            deduped.append(clean)
+        return deduped
 
     def effective_minimum_score(self) -> int:
         if self.minimum_score is not None:
@@ -63,17 +171,53 @@ class Profile:
         if not include_keywords and self.search_keywords:
             include_keywords = list(self.search_keywords)
 
+        categories = [item.strip() for item in self.categories if item.strip()]
+        if not categories and self.category:
+            categories = [self.category]
+
+        query_groups = {
+            key: [entry for entry in values if str(entry).strip()]
+            for key, values in self.query_groups.items()
+            if isinstance(values, list)
+        }
+        keyword_groups = {
+            key: [entry for entry in values if str(entry).strip()]
+            for key, values in self.keyword_groups.items()
+            if isinstance(values, list)
+        }
+        if not query_groups and keyword_groups:
+            query_groups = keyword_groups
+        if not keyword_groups and query_groups:
+            keyword_groups = query_groups
+
         return {
             "name": self.name,
             "enabled": self.enabled,
             "engine": self.engine,
+            "priority": self.priority,
+            "vehicle_brands": self.vehicle_brands,
+            "vehicle_models": self.vehicle_models,
+            "engine_types": self.engine_types,
             "search_query": self.effective_query(),
+            "queries": self.effective_queries(),
             "search_keywords": self.search_keywords,
             "include_keywords": include_keywords,
             "exclude_keywords": self.exclude_keywords,
             "exact_phrases": self.exact_phrases,
+            "required_keywords": self.required_keywords,
+            "optional_keywords": self.optional_keywords,
+            "required_parts": self.required_parts,
+            "required_models": self.required_models,
+            "required_brands": self.required_brands,
             "category": self.category,
+            "categories": categories,
             "condition": self.condition,
+            "minimum_year": self.minimum_year,
+            "maximum_year": self.maximum_year,
+            "minimum_cc": self.minimum_cc,
+            "maximum_cc": self.maximum_cc,
+            "query_groups": query_groups,
+            "keyword_groups": keyword_groups,
             "location": location,
             "postal_code": self.postal_code,
             "radius_km": self.radius_km,

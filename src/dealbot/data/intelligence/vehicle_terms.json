@@ -1,0 +1,8 @@
+{
+  "brands": ["Piaggio", "Gilera", "Yamaha", "Peugeot", "Aprilia", "Kymco", "SYM", "Honda"],
+  "models": ["Zip SP", "Zip", "NRG", "Runner", "Aerox", "Jog", "Neos", "Speedfight", "Typhoon"],
+  "license_terms": ["bromkenteken", "snorkenteken", "motor kenteken", "kenteken"],
+  "engine_terms": ["2t", "4t", "injectie", "carburateur"],
+  "year_pattern": "\\b(19\\d{2}|20\\d{2})\\b",
+  "kilometer_pattern": "\\b(\\d{1,6})\\s*km\\b"
+}

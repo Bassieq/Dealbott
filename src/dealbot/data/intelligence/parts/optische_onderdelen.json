@@ -1,0 +1,11 @@
+{
+  "category": "optische_onderdelen",
+  "entries": [
+    {"name": "SP kappenset", "brand": "Unknown", "level": "Style", "performance": 1, "original": false, "engines": ["all"], "synonyms": ["sp kappenset", "sp kappenset zwart"]},
+    {"name": "BCD", "brand": "BCD", "level": "Style", "performance": 1, "original": false, "engines": ["all"], "synonyms": ["bcd"]},
+    {"name": "Smoke achterlicht", "brand": "Unknown", "level": "Style", "performance": 1, "original": false, "engines": ["all"], "synonyms": ["smoke achterlicht"]},
+    {"name": "LED", "brand": "Unknown", "level": "Style", "performance": 1, "original": false, "engines": ["all"], "synonyms": ["led"]},
+    {"name": "Angel Eye", "brand": "Unknown", "level": "Style", "performance": 1, "original": false, "engines": ["all"], "synonyms": ["angel eye"]},
+    {"name": "Audi knippers", "brand": "Unknown", "level": "Style", "performance": 1, "original": false, "engines": ["all"], "synonyms": ["audi knippers"]}
+  ]
+}

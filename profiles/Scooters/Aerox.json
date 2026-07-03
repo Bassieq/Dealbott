@@ -1,0 +1,23 @@
+{
+  "name": "Aerox",
+  "enabled": false,
+  "source": "profiles/Scooters/Aerox.json",
+  "engine": "marktplaats",
+  "queries": [
+    "yamaha aerox",
+    "aerox 2t",
+    "aerox stage6"
+  ],
+  "required_keywords": [
+    "aerox"
+  ],
+  "exclude_keywords": [
+    "zippo",
+    "iphone"
+  ],
+  "minimum_price": 300,
+  "maximum_price": 6000,
+  "categories": [
+    "fietsen-en-brommers/brommers/scooters"
+  ]
+}

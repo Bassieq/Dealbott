@@ -1,0 +1,8 @@
+{
+  "category": "remmen",
+  "entries": [
+    {"name": "Brembo", "brand": "Brembo", "level": "Sport", "performance": 3, "original": false, "engines": ["all"], "synonyms": ["brembo", "remklauw brembo"]},
+    {"name": "Stage6 Rempomp", "brand": "Stage6", "level": "Sport", "performance": 3, "original": false, "engines": ["all"], "synonyms": ["stage6 rempomp", "rempomp stage6"]},
+    {"name": "Wave schijf", "brand": "Unknown", "level": "Sport", "performance": 2, "original": false, "engines": ["all"], "synonyms": ["wave schijf", "wave disc"]}
+  ]
+}

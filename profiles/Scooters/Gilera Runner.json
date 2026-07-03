@@ -1,0 +1,25 @@
+{
+  "name": "Gilera Runner",
+  "enabled": false,
+  "source": "profiles/Scooters/Gilera Runner.json",
+  "engine": "marktplaats",
+  "queries": [
+    "gilera runner",
+    "runner sp",
+    "runner fxr",
+    "runner 180"
+  ],
+  "required_keywords": [
+    "runner"
+  ],
+  "exclude_keywords": [
+    "zippo",
+    "iphone",
+    "hoodie"
+  ],
+  "minimum_price": 400,
+  "maximum_price": 7000,
+  "categories": [
+    "fietsen-en-brommers/brommers/scooters"
+  ]
+}

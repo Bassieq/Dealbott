@@ -108,6 +108,48 @@ class MigrationManager:
             """)
         self._ensure_column("notification_history", "delay_seconds", "REAL")
         self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS feedback_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                advertisement_id TEXT NOT NULL,
+                profile_name TEXT NOT NULL,
+                telegram_message_id INTEGER,
+                telegram_message TEXT NOT NULL,
+                original_ad_json TEXT NOT NULL,
+                detected_parts_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(profile_name, advertisement_id, telegram_message_id)
+            )
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_feedback_messages_ad_profile
+            ON feedback_messages(advertisement_id, profile_name)
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                advertisement_id TEXT NOT NULL,
+                profile_name TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                user_name TEXT,
+                feedback_type TEXT NOT NULL,
+                telegram_callback_query_id TEXT,
+                telegram_message_id INTEGER,
+                telegram_message TEXT NOT NULL,
+                original_ad_json TEXT NOT NULL,
+                detected_parts_json TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(advertisement_id, user_id, feedback_type)
+            )
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_feedback_ad_profile
+            ON feedback(advertisement_id, profile_name)
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_feedback_type_created
+            ON feedback(feedback_type, created_at)
+            """)
+        self._connection.execute("""
             CREATE TABLE IF NOT EXISTS scheduler_workers (
                 profile_name TEXT PRIMARY KEY,
                 status TEXT NOT NULL,
@@ -165,6 +207,25 @@ class MigrationManager:
                 ads_would_notify INTEGER NOT NULL,
                 created_at TEXT NOT NULL
             )
+            """)
+        self._connection.execute("""
+            CREATE TABLE IF NOT EXISTS profile_query_stats (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                profile_name TEXT NOT NULL,
+                query TEXT NOT NULL,
+                ads_found INTEGER NOT NULL,
+                ads_after_parser INTEGER NOT NULL,
+                ads_after_merge INTEGER NOT NULL,
+                ads_after_filters INTEGER NOT NULL,
+                duplicates_removed INTEGER NOT NULL,
+                final_notifications INTEGER NOT NULL,
+                duration_seconds REAL NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """)
+        self._connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_profile_query_stats_profile_created
+            ON profile_query_stats(profile_name, created_at)
             """)
         self._connection.execute("""
             CREATE TABLE IF NOT EXISTS profile_advertisements (

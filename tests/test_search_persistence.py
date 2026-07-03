@@ -99,3 +99,27 @@ async def test_search_manager_persists_searches_and_ads(tmp_path):
 
     await manager.delete_search(created.id)
     assert await manager.list_searches() == []
+
+
+@pytest.mark.asyncio
+async def test_search_manager_test_mode_disables_duplicates_and_last_seen(tmp_path):
+    database_manager = DatabaseManager(db_path=tmp_path / "testmode.db")
+    manager = SearchManager(database_manager=database_manager, test_mode=True)
+
+    sync = await manager.synchronize_profile_ads(
+        "phones",
+        [
+            Ad(title="iPhone X", url="https://example.com/a", price=300.0),
+            Ad(title="iPhone X", url="https://example.com/a", price=300.0),
+        ],
+    )
+
+    assert sync.total_ads == 2
+    assert len(sync.new_ads) == 2
+    assert sync.duplicates == 0
+
+    search = Search(query="iphone", location="Amsterdam", max_results=5)
+    created = await manager.add_search(search)
+    await manager.mark_last_seen_ad(created.id, "https://example.com/a")
+    persisted = await manager.list_searches()
+    assert persisted[0].last_seen_ad_id is None

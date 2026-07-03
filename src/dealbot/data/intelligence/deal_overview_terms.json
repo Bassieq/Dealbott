@@ -1,0 +1,32 @@
+{
+  "high_end_performance_threshold": 5,
+  "templates": {
+    "high_end_present": "High-end onderdelen aanwezig",
+    "many_tuning_parts": "Veel tuningonderdelen genoemd",
+    "parts_count_format": "{count} niet-originele onderdelen genoemd",
+    "maintenance_described": "Onderhoud beschreven",
+    "revision_mentioned": "Revisie vermeld",
+    "factures_mentioned": "Facturen genoemd",
+    "extras_included": "Reserveonderdelen inbegrepen",
+    "alerts_present": "Opvallende punten genoemd",
+    "setup_present": "Setup-categorie: {setup}"
+  },
+  "many_parts_threshold": 5,
+  "revision_keywords": [
+    "gereviseerd",
+    "nieuw opgebouwd",
+    "revisie"
+  ],
+  "invoice_keywords": [
+    "factuur",
+    "facturen",
+    "bon",
+    "bonnen"
+  ],
+  "extras_keywords": [
+    "reserve",
+    "extra blok",
+    "reserveblok",
+    "extra onderdelen"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "phrases": [
+    "reserveonderdelen",
+    "reserve onderdelen",
+    "veel reserveonderdelen",
+    "extra blok",
+    "extra cilinder",
+    "extra uitlaat",
+    "extra onderdelen",
+    "extra velgen",
+    "extra kappenset",
+    "reserveblok"
+  ],
+  "patterns": [
+    "\\breserve\\s*onderdelen[^\\n\\.,;:]*",
+    "\\bextra\\s*blok[^\\n\\.,;:]*",
+    "\\bextra\\s*cilinder[^\\n\\.,;:]*",
+    "\\bextra\\s*uitlaat[^\\n\\.,;:]*",
+    "\\bextra\\s*kappenset[^\\n\\.,;:]*"
+  ]
+}

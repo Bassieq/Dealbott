@@ -1,0 +1,20 @@
+{
+  "actions": [
+    {
+      "code": "good",
+      "label": "👍 Goed"
+    },
+    {
+      "code": "bad",
+      "label": "👎 Niet goed"
+    },
+    {
+      "code": "missed_part",
+      "label": "➕ Onderdeel gemist"
+    },
+    {
+      "code": "top_deal",
+      "label": "⭐ Top deal"
+    }
+  ]
+}

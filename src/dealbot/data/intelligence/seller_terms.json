@@ -1,0 +1,28 @@
+{
+  "phrases": [
+    "eerste eigenaar",
+    "tweede eigenaar",
+    "dagelijks gebruikt",
+    "altijd binnen gestaan",
+    "verkoop wegens",
+    "wegens autorijbewijs",
+    "wegens overstap",
+    "loopt goed",
+    "rijdt goed",
+    "start direct",
+    "goede staat",
+    "super goede staat",
+    "facturen aanwezig",
+    "bonnen aanwezig",
+    "bromkenteken",
+    "snorkenteken",
+    "motor kenteken",
+    "papieren aanwezig"
+  ],
+  "patterns": [
+    "\\bverkoop\\s+wegens[^\\n\\.,;:]*",
+    "\\bwegens\\s+[^\\n\\.,;:]{4,}",
+    "\\bsp\\s*kappenset[^\\n\\.,;:]*",
+    "\\bbinnenkappen[^\\n\\.,;:]*"
+  ]
+}

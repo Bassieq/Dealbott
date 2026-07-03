@@ -1,0 +1,18 @@
+{
+  "rules": [
+    {
+      "name": "Sport straatsetup",
+      "requires_all": ["Malossi Sport", "Yasuni R"],
+      "requires_any": ["PWK", "Dellorto", "Malossi Multivar", "Overrange", "VL13"],
+      "compatibility_notes": ["Onderdelen passen binnen een sport straatsetup"],
+      "missing_parts": ["Ontsteking", "Krukas"]
+    },
+    {
+      "name": "High-end race setup",
+      "requires_all": ["Malossi MHR", "Overrange"],
+      "requires_any": ["PWK", "MVT", "Yasuni C30", "Stage6 R/T"],
+      "compatibility_notes": ["Combinatie wijst op high-end race setup"],
+      "missing_parts": ["Koeling", "Remupgrade"]
+    }
+  ]
+}

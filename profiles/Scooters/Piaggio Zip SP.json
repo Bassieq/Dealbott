@@ -1,0 +1,77 @@
+{
+  "name": "Piaggio Zip SP",
+  "enabled": true,
+  "source": "profiles/Scooters/Piaggio Zip SP.json",
+  "engine": "marktplaats",
+  "queries": [
+    "piaggio zip",
+    "piaggio zip sp",
+    "zip sp",
+    "zip 70",
+    "zip malossi",
+    "zip stage6",
+    "zip polini",
+    "zip dr",
+    "zip airsal",
+    "zip yasuni",
+    "zip lc",
+    "zip ac",
+    "zip scooter",
+    "zip project",
+    "zip brom",
+    "zip custom",
+    "zip 2t",
+    "zip 50",
+    "zip 70cc",
+    "zip scooter project",
+    "zip malossi mhr",
+    "zip mhr",
+    "zip pwk",
+    "zip overrange",
+    "zip multivar",
+    "zip vforce",
+    "zip c16",
+    "zip c21",
+    "zip r1400",
+    "zip runner blok",
+    "zip piaggio lc",
+    "zip piaggio ac",
+    "zip sp project",
+    "piaggio zip 2t",
+    "piaggio zip 70"
+  ],
+  "required_keywords": [
+    "zip"
+  ],
+  "optional_keywords": [
+    "piaggio",
+    "sp",
+    "2t",
+    "scooter"
+  ],
+  "exclude_keywords": [
+    "zippo",
+    "hoodie",
+    "vest",
+    "bestand",
+    "rits",
+    "sticker",
+    "windscherm",
+    "vespa sprint",
+    "onderdelen",
+    "frame"
+  ],
+  "minimum_price": 300,
+  "maximum_price": 6000,
+  "categories": [
+    "fietsen-en-brommers/brommers/scooters"
+  ],
+  "required_brands": [],
+  "required_parts": [],
+  "required_models": [
+    "zip"
+  ],
+  "minimum_deal_score": 70,
+  "polling_interval": 300,
+  "telegram_enabled": true
+}

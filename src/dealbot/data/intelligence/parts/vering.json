@@ -1,0 +1,9 @@
+{
+  "category": "vering",
+  "entries": [
+    {"name": "YSS", "brand": "YSS", "level": "Sport", "performance": 2, "original": false, "engines": ["all"], "synonyms": ["yss"]},
+    {"name": "Bitubo", "brand": "Bitubo", "level": "Sport", "performance": 3, "original": false, "engines": ["all"], "synonyms": ["bitubo"]},
+    {"name": "Malossi RS24", "brand": "Malossi", "level": "Sport", "performance": 3, "original": false, "engines": ["all"], "synonyms": ["malossi rs24", "rs24"]},
+    {"name": "Paioli", "brand": "Paioli", "level": "Sport", "performance": 2, "original": false, "engines": ["all"], "synonyms": ["paioli"]}
+  ]
+}

@@ -215,3 +215,77 @@ class AdvertisementRepository:
                 )
                 for row in rows
             ]
+
+    def delete_all(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM advertisements")
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+    def clear_profile_advertisements(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM profile_advertisements")
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+    def reset_search_last_seen(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE searches SET last_seen_ad_id = NULL WHERE last_seen_ad_id IS NOT NULL"
+            )
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+    def reset_last_notified_at(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute(
+                "UPDATE advertisements SET last_notified_at = NULL WHERE last_notified_at IS NOT NULL"
+            )
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+
+class NotificationRepository:
+    def __init__(self, connection_provider: ConnectionProvider) -> None:
+        self._connection_provider = connection_provider
+
+    def clear_history(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM notification_history")
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+    def clear_notified_ads(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM notified_ads")
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+
+class MetricsRepository:
+    def __init__(self, connection_provider: ConnectionProvider) -> None:
+        self._connection_provider = connection_provider
+
+    def clear_runtime_metrics(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM runtime_metrics")
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+    def clear_advertisement_events(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM advertisement_events")
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+    def clear_http_request_log(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM http_request_log")
+            connection.commit()
+        return int(cursor.rowcount or 0)
+
+    def clear_profile_test_runs(self) -> int:
+        with self._connection_provider.get_connection() as connection:
+            cursor = connection.execute("DELETE FROM profile_test_runs")
+            connection.commit()
+        return int(cursor.rowcount or 0)

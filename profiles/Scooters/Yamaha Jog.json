@@ -1,0 +1,23 @@
+{
+  "name": "Yamaha Jog",
+  "enabled": false,
+  "source": "profiles/Scooters/Yamaha Jog.json",
+  "engine": "marktplaats",
+  "queries": [
+    "yamaha jog",
+    "jog rr",
+    "jog 2t"
+  ],
+  "required_keywords": [
+    "jog"
+  ],
+  "exclude_keywords": [
+    "zippo",
+    "iphone"
+  ],
+  "minimum_price": 200,
+  "maximum_price": 4000,
+  "categories": [
+    "fietsen-en-brommers/brommers/scooters"
+  ]
+}

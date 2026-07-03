@@ -1,0 +1,124 @@
+{
+  "parts": [
+    {
+      "name": "Malossi Sport",
+      "aliases": ["malossi sport"],
+      "brand": "Malossi",
+      "priority": "Sport"
+    },
+    {
+      "name": "Malossi Multivar",
+      "aliases": ["multivar", "malossi multivar"],
+      "brand": "Malossi",
+      "priority": "Sport"
+    },
+    {
+      "name": "Polini Corsa",
+      "aliases": ["polini corsa", "corsa"],
+      "brand": "Polini",
+      "priority": "Sport"
+    },
+    {
+      "name": "Stage6 R/T",
+      "aliases": ["stage6 r/t", "stage6 rt", "r/t"],
+      "brand": "Stage6",
+      "priority": "High-end"
+    },
+    {
+      "name": "BGM Pro",
+      "aliases": ["bgm pro", "bgm"],
+      "brand": "BGM",
+      "priority": "Sport"
+    },
+    {
+      "name": "Malossi MHR",
+      "aliases": ["mhr", "malossi mhr"],
+      "brand": "MHR",
+      "priority": "High-end"
+    },
+    {
+      "name": "Yasuni R",
+      "aliases": ["yasuni r"],
+      "brand": "Yasuni",
+      "priority": "Sport"
+    },
+    {
+      "name": "PM Tuning",
+      "aliases": ["pm tuning", "pm"],
+      "brand": "PM Tuning",
+      "priority": "High-end"
+    },
+    {
+      "name": "Simonini",
+      "aliases": ["simonini"],
+      "brand": "Simonini",
+      "priority": "Sport"
+    },
+    {
+      "name": "JollyMoto",
+      "aliases": ["jollymoto", "jolly moto"],
+      "brand": "JollyMoto",
+      "priority": "High-end"
+    },
+    {
+      "name": "Keihin",
+      "aliases": ["keihin"],
+      "brand": "Keihin",
+      "priority": "High-end"
+    },
+    {
+      "name": "PWK",
+      "aliases": ["pwk", "pwk21", "pwk 21", "pwk24", "pwk 24", "pwk28", "pwk 28"],
+      "brand": "PWK",
+      "priority": "Sport"
+    },
+    {
+      "name": "VHST",
+      "aliases": ["vhst"],
+      "brand": "Dellorto",
+      "priority": "High-end"
+    },
+    {
+      "name": "Dellorto",
+      "aliases": ["dellorto", "dell orto", "phbg", "phbl"],
+      "brand": "Dellorto",
+      "priority": "OEM"
+    },
+    {
+      "name": "VL13",
+      "aliases": ["vl13", "vl 13"],
+      "brand": "Malossi",
+      "priority": "Sport"
+    },
+    {
+      "name": "VL14",
+      "aliases": ["vl14", "vl 14"],
+      "brand": "Malossi",
+      "priority": "High-end"
+    },
+    {
+      "name": "VForce",
+      "aliases": ["vforce", "v-force"],
+      "brand": "Moto Tassinari",
+      "priority": "High-end"
+    },
+    {
+      "name": "Overrange",
+      "aliases": ["overrange", "over range"],
+      "brand": "Malossi",
+      "priority": "High-end"
+    },
+    {
+      "name": "RHQ",
+      "aliases": ["rhq"],
+      "brand": "Malossi",
+      "priority": "Sport"
+    },
+    {
+      "name": "OEM",
+      "aliases": ["origineel", "oem"],
+      "brand": "OEM",
+      "priority": "OEM"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "category": "ontstekingen",
+  "entries": [
+    {"name": "MVT", "brand": "MVT", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["mvt", "mvt premium", "mvt dd", "digital direct"]},
+    {"name": "Selettra", "brand": "Selettra", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["selettra"]},
+    {"name": "PVL", "brand": "PVL", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["pvl"]},
+    {"name": "HPI", "brand": "HPI", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["hpi", "binnenrotor"]}
+  ]
+}

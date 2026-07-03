@@ -1,4 +1,5 @@
 import pytest
+import json
 
 from dealbot.profiles.manager import ProfileManager
 from dealbot.profiles.models import Profile
@@ -17,6 +18,17 @@ def test_profile_validation_rejects_invalid_values() -> None:
 
     with pytest.raises(ValueError):
         manager.validate(profile)
+
+
+def test_profile_validation_accepts_query_only_profiles() -> None:
+    manager = ProfileManager(database_manager=DatabaseManager(db_path=":memory:"))
+    profile = Profile(
+        name="zip",
+        queries=["piaggio zip", "zip sp"],
+        required_keywords=["zip"],
+    )
+
+    manager.validate(profile)
 
 
 def test_profile_manager_crud_and_active_listing(tmp_path) -> None:
@@ -186,3 +198,51 @@ def test_profile_validation_rejects_invalid_advanced_filters() -> None:
                 ignore_older_than_hours=0,
             )
         )
+
+
+def test_profile_validation_rejects_duplicates_and_invalid_groups() -> None:
+    manager = ProfileManager(database_manager=DatabaseManager(db_path=":memory:"))
+
+    with pytest.raises(ValueError):
+        manager.validate(
+            Profile(
+                name="dup-queries",
+                queries=["zip sp", "ZIP   SP"],
+            )
+        )
+
+    with pytest.raises(ValueError):
+        manager.validate(
+            Profile(
+                name="dup-group-names",
+                query_groups={"performance": ["zip sp"], " Performance ": ["zip stage6"]},
+            )
+        )
+
+    with pytest.raises(ValueError):
+        manager.validate(
+            Profile(
+                name="empty-group-name",
+                query_groups={"   ": ["zip sp"]},
+            )
+        )
+
+
+def test_profile_manager_rejects_invalid_json_and_missing_required_fields(tmp_path) -> None:
+    database = DatabaseManager(db_path=tmp_path / "profiles.db")
+    profiles_dir = tmp_path / "profiles"
+    profiles_dir.mkdir(parents=True, exist_ok=True)
+
+    invalid_json = profiles_dir / "invalid.json"
+    invalid_json.write_text("{invalid", encoding="utf-8")
+
+    manager = ProfileManager(database_manager=database, profiles_dir=profiles_dir)
+    with pytest.raises(ValueError):
+        manager.list_all()
+
+    invalid_json.unlink()
+    missing_required = profiles_dir / "missing_required.json"
+    missing_required.write_text(json.dumps({"enabled": True}), encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        manager.list_all()

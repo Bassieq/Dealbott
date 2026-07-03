@@ -1,0 +1,10 @@
+{
+  "category": "transmissie",
+  "entries": [
+    {"name": "Malossi Multivar", "brand": "Malossi", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["multivar", "malossi multivar"]},
+    {"name": "Overrange", "brand": "Malossi", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["overrange", "mhr overrange"]},
+    {"name": "Delta Clutch", "brand": "Malossi", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["delta clutch", "delta"]},
+    {"name": "Fly Clutch", "brand": "Malossi", "level": "Sport", "performance": 2, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["fly clutch", "fly"]},
+    {"name": "Wingbell", "brand": "Malossi", "level": "Sport", "performance": 2, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["wingbell"]}
+  ]
+}

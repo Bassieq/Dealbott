@@ -1,0 +1,24 @@
+{
+  "name": "Vespa Sprint",
+  "enabled": false,
+  "source": "profiles/Scooters/Vespa Sprint.json",
+  "engine": "marktplaats",
+  "queries": [
+    "vespa sprint",
+    "vespa sprint snor",
+    "vespa sprint brom"
+  ],
+  "required_keywords": [
+    "vespa",
+    "sprint"
+  ],
+  "exclude_keywords": [
+    "zippo",
+    "iphone"
+  ],
+  "minimum_price": 800,
+  "maximum_price": 9000,
+  "categories": [
+    "fietsen-en-brommers/brommers/scooters"
+  ]
+}

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from ..models.ad import Ad
 from ..models.search import Search
+from ..core.config import Config
 from ..storage.database import DatabaseManager
 from ..storage.repositories import (
     AdvertisementRecord,
@@ -18,9 +19,15 @@ from ..storage.repositories import (
 
 
 class SearchManager:
-    def __init__(self, database_manager: DatabaseManager | None = None) -> None:
+    def __init__(
+        self,
+        database_manager: DatabaseManager | None = None,
+        test_mode: bool | None = None,
+    ) -> None:
         self._database_manager = database_manager or DatabaseManager()
         self._database_manager.initialize()
+        config = Config()
+        self._test_mode = config.test_mode if test_mode is None else bool(test_mode)
         self._search_repository = SearchRepository(self._database_manager)
         self._advertisement_repository = AdvertisementRepository(self._database_manager)
 
@@ -63,6 +70,10 @@ class SearchManager:
     async def record_discovered_ads(
         self, search_id: int, advertisements: list[Ad]
     ) -> list[Ad]:
+        if self._test_mode:
+            del search_id
+            return list(advertisements)
+
         discovered: list[Ad] = []
         for ad in advertisements:
             self._record_ad_event(ad.url, "discovered_total")
@@ -85,6 +96,16 @@ class SearchManager:
         self, profile_name: str, advertisements: list[Ad]
     ) -> SearchSyncResult:
         started = time.monotonic()
+        if self._test_mode:
+            return SearchSyncResult(
+                total_ads=len(advertisements),
+                new_ads=list(advertisements),
+                duplicates=0,
+                edited=0,
+                removed=0,
+                duration_seconds=time.monotonic() - started,
+            )
+
         now_iso = datetime.now(UTC).replace(microsecond=0).isoformat()
         seen_ids: set[int] = set()
         new_ads: list[Ad] = []
@@ -261,7 +282,52 @@ class SearchManager:
         )
 
     async def mark_last_seen_ad(self, search_id: int, advertisement_id: str) -> None:
+        if self._test_mode:
+            del search_id, advertisement_id
+            return
         await self.update_search(search_id, last_seen_ad_id=advertisement_id)
+
+    async def record_profile_query_stats(
+        self,
+        *,
+        profile_name: str,
+        query_stats: list[dict[str, object]],
+    ) -> None:
+        if not query_stats:
+            return
+
+        created_at = datetime.now(UTC).replace(microsecond=0).isoformat()
+        with self._database_manager.get_connection() as connection:
+            for stat in query_stats:
+                connection.execute(
+                    """
+                    INSERT INTO profile_query_stats (
+                        profile_name,
+                        query,
+                        ads_found,
+                        ads_after_parser,
+                        ads_after_merge,
+                        ads_after_filters,
+                        duplicates_removed,
+                        final_notifications,
+                        duration_seconds,
+                        created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        profile_name,
+                        str(stat.get("query", "")),
+                        int(stat.get("ads_found", 0) or 0),
+                        int(stat.get("ads_after_parser", 0) or 0),
+                        int(stat.get("ads_after_merge", 0) or 0),
+                        int(stat.get("ads_after_filters", 0) or 0),
+                        int(stat.get("duplicates_removed", 0) or 0),
+                        int(stat.get("final_notifications", 0) or 0),
+                        float(stat.get("duration_seconds", 0.0) or 0.0),
+                        created_at,
+                    ),
+                )
+            connection.commit()
 
     def _record_ad_event(
         self,

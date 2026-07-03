@@ -1,0 +1,9 @@
+{
+  "category": "carburateurs",
+  "entries": [
+    {"name": "PWK", "brand": "PWK", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["pwk", "pwk21", "pwk 21", "pwk24", "pwk 24", "pwk28", "pwk 28", "pwk30", "pwk 30"]},
+    {"name": "Keihin", "brand": "Keihin", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["keihin"]},
+    {"name": "Dellorto", "brand": "Dellorto", "level": "Sport", "performance": 2, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["dellorto", "phbg", "phbh", "phva", "phbl", "vhst"]},
+    {"name": "Mikuni", "brand": "Mikuni", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["mikuni"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "category": "krukassen",
+  "entries": [
+    {"name": "Tameni", "brand": "Tameni", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["tameni"]},
+    {"name": "Mazzucchelli", "brand": "Mazzucchelli", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["mazzucchelli"]},
+    {"name": "BGM Pro", "brand": "BGM", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["bgm pro", "bgm"]},
+    {"name": "Doppler", "brand": "Doppler", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["doppler", "racing crank", "race krukas"]}
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "phrases": [
+    "loopt niet",
+    "start niet",
+    "start slecht",
+    "vastloper",
+    "valschade",
+    "project",
+    "schade",
+    "kappenschade",
+    "geen kenteken",
+    "kenteken ontbreekt",
+    "papieren ontbreken",
+    "geen papieren",
+    "sleutels ontbreken",
+    "geen sleutel",
+    "geen vonk",
+    "loopt slecht",
+    "compressie",
+    "lager kapot",
+    "zuiger vast",
+    "krukas kapot",
+    "onderdelen ontbreken"
+  ],
+  "patterns": [
+    "\\bgeen\\s+kenteken[^\\n\\.,;:]*",
+    "\\bgeen\\s+papieren[^\\n\\.,;:]*",
+    "\\bgeen\\s+sleutel[^\\n\\.,;:]*",
+    "\\bloopt\\s+niet[^\\n\\.,;:]*",
+    "\\bstart\\s+niet[^\\n\\.,;:]*",
+    "\\bvastloper[^\\n\\.,;:]*",
+    "\\bproject[^\\n\\.,;:]*"
+  ]
+}

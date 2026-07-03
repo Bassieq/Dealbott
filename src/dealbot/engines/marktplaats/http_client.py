@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import random
 import sqlite3
 import time
@@ -36,12 +37,35 @@ class AsyncHttpClient:
         self.backoff_max_seconds = max(self.backoff_base_seconds, backoff_max_seconds)
         self._last_request_per_host: dict[str, float] = {}
         self._client = client or httpx.AsyncClient(
-            timeout=timeout, follow_redirects=True
+            timeout=timeout,
+            follow_redirects=True,
+            headers=self._build_default_headers(),
+            http2=self._http2_available(),
         )
         self._logger = Logger(name="dealbot.http_client").get_logger()
         self._consecutive_failures = 0
         self._database_manager = database_manager
         self._metric_source = metric_source
+
+    def _build_default_headers(self) -> dict[str, str]:
+        return {
+            "User-Agent": (
+                "Mozilla/5.0 (X11; Linux x86_64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/126.0.0.0 Safari/537.36"
+            ),
+            "Accept": (
+                "text/html,application/xhtml+xml,application/xml;q=0.9,"
+                "image/avif,image/webp,*/*;q=0.8"
+            ),
+            "Accept-Language": "nl-NL,nl;q=0.9,en-US;q=0.8,en;q=0.7",
+            "Cache-Control": "no-cache",
+            "Pragma": "no-cache",
+            "Upgrade-Insecure-Requests": "1",
+        }
+
+    def _http2_available(self) -> bool:
+        return importlib.util.find_spec("h2") is not None
 
     async def close(self) -> None:
         await self._client.aclose()

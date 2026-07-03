@@ -1,0 +1,9 @@
+{
+  "category": "inlaat",
+  "entries": [
+    {"name": "VL13", "brand": "Malossi", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["vl13", "vl 13"]},
+    {"name": "VL14", "brand": "Malossi", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["vl14", "vl 14"]},
+    {"name": "VForce", "brand": "Moto Tassinari", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["vforce", "v-force"]},
+    {"name": "Stage6 Spruitstuk", "brand": "Stage6", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["stage6 spruitstuk", "spruitstuk stage6"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "category": "cilinders",
+  "entries": [
+    {"name": "Malossi Sport", "brand": "Malossi", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["malossi sport", "sport 70", "malossi sport 70cc"]},
+    {"name": "Malossi MHR", "brand": "Malossi", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["malossi mhr", "mhr", "mhr team"]},
+    {"name": "Polini Corsa", "brand": "Polini", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["polini corsa", "corsa"]},
+    {"name": "Stage6 R/T", "brand": "Stage6", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["stage6 r/t", "stage6 rt"]},
+    {"name": "Airsal", "brand": "Airsal", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["airsal"]},
+    {"name": "DR", "brand": "DR", "level": "Sport", "performance": 2, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["dr evolution", "dr"]}
+  ]
+}

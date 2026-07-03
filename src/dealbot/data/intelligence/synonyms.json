@@ -1,0 +1,9 @@
+{
+  "exclude_part_markers": ["origineel", "originele", "orignele", "standaard", "oem"],
+  "normalizations": {
+    "v-force": "vforce",
+    "jolly moto": "jollymoto",
+    "leo vince": "leovince",
+    "sp kappenset": "sp kappenset"
+  }
+}

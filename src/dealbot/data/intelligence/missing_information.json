@@ -1,0 +1,39 @@
+{
+  "checks": [
+    {
+      "label": "Geen kilometerstand",
+      "patterns": [
+        "\\b\\d{1,3}(?:[\\.,]\\d{3})?\\s*km\\b",
+        "kilometerstand",
+        "km-stand",
+        "km stand"
+      ]
+    },
+    {
+      "label": "Geen bouwjaar",
+      "patterns": [
+        "\\b(19|20)\\d{2}\\b",
+        "bouwjaar",
+        "modeljaar"
+      ]
+    },
+    {
+      "label": "Geen kenteken",
+      "phrases": [
+        "kenteken",
+        "bromkenteken",
+        "motor kenteken",
+        "motorplaat",
+        "papieren"
+      ]
+    },
+    {
+      "label": "Geen beschrijving",
+      "field": "description"
+    },
+    {
+      "label": "Geen locatie",
+      "field": "location"
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Protocol
 
 import httpx
@@ -9,8 +11,9 @@ import httpx
 from ..core.config import Config
 from ..models.ad import Ad
 from ..profiles.models import Profile
-from ..services.ad_analyzer import AdAnalyzer
+from ..services.deal_intelligence import DealIntelligenceService
 from ..services.deal_scorer import DealScore
+from .intelligence.telegram_formatter import TelegramFormatter
 from ..storage.database import DatabaseManager
 from ..utils.logging import Logger
 
@@ -37,22 +40,35 @@ class TelegramNotifier:
         config: Config | None = None,
         transport: TelegramTransport | None = None,
         database_manager: DatabaseManager | None = None,
-        ad_analyzer: AdAnalyzer | None = None,
+        intelligence_service: DealIntelligenceService | None = None,
+        ad_analyzer: Any | None = None,
     ) -> None:
+        del ad_analyzer
         self._config = config or Config()
         self._transport = transport or HttpxTelegramTransport()
         self._database_manager = database_manager or DatabaseManager()
         self._database_manager.initialize()
-        self._ad_analyzer = ad_analyzer or AdAnalyzer()
+        self._intelligence = intelligence_service or DealIntelligenceService()
+        self._formatter = TelegramFormatter(
+            data_dir=Path(__file__).resolve().parent.parent / "data" / "intelligence"
+        )
         self._logger = Logger(name="dealbot.telegram").get_logger()
         self._last_notification_reason = "transport error"
+        self._last_notification_trace: dict[str, Any] | None = None
 
     @property
     def last_notification_reason(self) -> str:
         return self._last_notification_reason
 
+    @property
+    def last_notification_trace(self) -> dict[str, Any] | None:
+        return self._last_notification_trace
+
     def _set_reason(self, reason: str) -> None:
         self._last_notification_reason = reason
+
+    def _flow(self, ad: Ad, message: str) -> None:
+        self._logger.info("NOTIFY FLOW ad='%s' %s", ad.title, message)
 
     @property
     def bot_token(self) -> str | None:
@@ -97,199 +113,17 @@ class TelegramNotifier:
         market_context: dict[str, Any] | None = None,
     ) -> str:
         del profile, score
-        location = self._resolve_location(ad, market_context)
-        price = self._format_price(ad.price)
-        summary = self._description_summary(ad.description)
-        analysis = self._ad_analyzer.analyze(ad)
-
-        lines: list[str] = [
-            "📢 Nieuwe advertentie",
-            "",
-            "Titel:",
-            ad.title,
-            "",
-            "Prijs:",
-            price,
-            "",
-            "Locatie:",
-            location,
-            "",
-            "🧠 Analyse",
-            "",
-        ]
-
-        for entry in analysis.analysis_summary:
-            lines.append(f"• {entry}")
-
-        lines.extend(["", "🛵 Scooter", self._first_or_unknown(analysis.scooters), ""])
-
-        lines.extend(["⚙️ Motorblok", ""])
-        lines.append(f"• Motorblok: {self._first_or_unknown(analysis.engine_blocks)}")
-        lines.append(f"• Cilinderinhoud: {self._first_or_unknown(analysis.displacements)}")
-
-        lines.extend(["", "📦 Setup", ""])
-        if analysis.likely_setup:
-            lines.append(f"• Waarschijnlijke setup: {analysis.likely_setup}")
-        if analysis.setup_class:
-            lines.append(f"• Build class: {analysis.setup_class}")
-        for build_name in analysis.recognized_builds:
-            lines.append(f"• Herkende build: {build_name}")
-
-        lines.extend(["", "🏷 Merken", ""])
-        if analysis.parts_by_brand:
-            for brand, items in analysis.parts_by_brand.items():
-                lines.append(brand)
-                for item in items:
-                    lines.append(f"• {item}")
-                lines.append("")
-        elif analysis.brands_found:
-            for brand in analysis.brands_found:
-                lines.append(f"• {brand}")
-        else:
-            lines.append("• Geen merken gevonden")
-
-        lines.extend(["", "🔩 Onderdelen", ""])
-        all_parts = self._flatten_parts(analysis.found_parts)
-        if all_parts:
-            for part in all_parts:
-                lines.append(f"• {part}")
-        else:
-            lines.append("• Geen herkende onderdelen")
-
-        lines.extend(["", "🔧 Revisie", ""])
-        if analysis.revision_status:
-            lines.append(f"• Revisiestatus: {analysis.revision_status}")
-        maintenance_entries = self._merge_unique(analysis.maintenance, analysis.revisions)
-        if maintenance_entries:
-            for feature in maintenance_entries:
-                lines.append(f"• {feature.capitalize()}")
-        else:
-            lines.append("• Geen revisie-informatie gevonden")
-
-        lines.extend(["", "🛠 Onderhoud", ""])
-        if analysis.maintenance:
-            for feature in analysis.maintenance:
-                lines.append(f"• {feature.capitalize()}")
-        else:
-            lines.append("• Geen recent onderhoud genoemd")
-
-        lines.extend(["", "🚀 Prestaties", ""])
-        if analysis.performance:
-            for item in analysis.performance:
-                lines.append(f"• {item}")
-        else:
-            lines.append("• Geen prestaties genoemd")
-
-        lines.extend(["", "⚠️ Schade", ""])
-        if analysis.damage_by_category:
-            for category, entries in analysis.damage_by_category.items():
-                lines.append(category)
-                for feature in entries:
-                    lines.append(f"• {feature.capitalize()}")
-                lines.append("")
-        else:
-            lines.append("• Geen schade-indicaties gevonden")
-
-        lines.extend(["", "❗ Opmerkingen", ""])
-        remarks: list[str] = []
-        remarks.extend(analysis.inconsistencies)
-        remarks.extend(analysis.missing_information)
-        remarks.extend(missing_part.capitalize() for missing_part in analysis.missing_parts)
-        if analysis.sales_reasons:
-            remarks.extend(f"Verkoopreden: {reason.capitalize()}" for reason in analysis.sales_reasons)
-        if remarks:
-            for item in self._merge_unique(remarks, []):
-                lines.append(f"• {item}")
-        else:
-            lines.append("• Geen aanvullende opmerkingen")
-
-        lines.extend(["", "🔍 Technische beoordeling", ""])
-        if analysis.technical_assessment:
-            for item in analysis.technical_assessment:
-                lines.append(f"• {item}")
-        else:
-            lines.append("• Nog geen technische samenhang herkend")
-
-        lines.extend(["", "📋 Controlepunten", ""])
-        if analysis.maintenance_checks:
-            for item in analysis.maintenance_checks:
-                lines.append(f"• {item}")
-        else:
-            lines.append("• Geen specifieke controlepunten afgeleid")
-
-        lines.extend(["", "🧠 Technische conclusie", ""])
-        for item in analysis.technical_conclusion:
-            lines.append(f"• {item}")
-
-        lines.extend([
-            "",
-            "📖 Omschrijving",
-            "",
-            summary,
-            "",
-            "🔗 Link",
-            "",
-            ad.url,
-        ])
-
-        return "\n".join(lines)
-
-    def _flatten_parts(self, categorized_parts: dict[str, list[str]]) -> list[str]:
-        flattened: list[str] = []
-        seen: set[str] = set()
-        for parts in categorized_parts.values():
-            for part in parts:
-                marker = part.lower()
-                if marker in seen:
-                    continue
-                seen.add(marker)
-                flattened.append(part)
-        return flattened
-
-    def _merge_unique(self, first: list[str], second: list[str]) -> list[str]:
-        merged: list[str] = []
-        seen: set[str] = set()
-        for source in (first, second):
-            for item in source:
-                marker = item.lower()
-                if marker in seen:
-                    continue
-                seen.add(marker)
-                merged.append(item)
-        return merged
-
-    def _first_or_unknown(self, values: list[str]) -> str:
-        if not values:
-            return "Onbekend"
-        return values[0]
-
-    def _format_price(self, price: float | None) -> str:
-        if price is None:
-            return "Onbekend"
-        value = f"{price:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".")
-        if value.endswith(",00"):
-            value = value[:-3]
-        return f"€{value}"
-
-    def _resolve_location(self, ad: Ad, market_context: dict[str, Any] | None) -> str:
-        raw_location = ad.location
-        if raw_location is None and market_context is not None:
-            raw_location = market_context.get("location")
-        if raw_location is None:
-            return "Onbekend"
-        location = str(raw_location).strip()
-        if not location or location.lower() == "none":
-            return "Onbekend"
-        return location
-
-    def _description_summary(self, description: str | None) -> str:
-        text = (description or "").strip()
-        if not text:
-            return "Geen omschrijving beschikbaar"
-        compact = " ".join(text.split())
-        if len(compact) <= 260:
-            return compact
-        return f"{compact[:257].rstrip()}..."
+        kenmerken = None
+        resolved_ad = ad
+        if isinstance(market_context, dict):
+            possible = market_context.get("properties")
+            if isinstance(possible, dict):
+                kenmerken = possible
+            location = market_context.get("location")
+            if location and not (getattr(ad, "location", None) or "").strip():
+                resolved_ad = replace(ad, location=str(location))
+        result = self._intelligence.analyze(ad, kenmerken=kenmerken)
+        return self._formatter.format(resolved_ad, result)
 
     async def notify(
         self,
@@ -297,66 +131,269 @@ class TelegramNotifier:
         profile: Profile,
         score: DealScore,
         market_context: dict[str, Any] | None = None,
+        *,
+        ignore_score: bool = False,
+        ignore_duplicate_check: bool = False,
+        ignore_cooldown: bool = False,
+        ignore_notification_history: bool = False,
     ) -> bool:
         token = self.bot_token
         chat_id = self.chat_id
+        message_created = False
+        response_status: int | None = None
+        already_notified = self._was_notified(profile.name, ad.url)
+        steps: list[dict[str, Any]] = []
+
+        def record_step(
+            name: str,
+            *,
+            passed: bool,
+            detail: str | None = None,
+            ignored: bool = False,
+        ) -> None:
+            steps.append(
+                {
+                    "step": name,
+                    "passed": passed,
+                    "detail": detail,
+                    "ignored": ignored,
+                }
+            )
+
+        self._flow(ad, "AD PASSED FILTERS")
+        self._flow(ad, "->")
+        self._flow(
+            ad,
+            f"CHECK TELEGRAM ENABLED {'OK' if profile.telegram_enabled else 'NO'}",
+        )
+
+        def log_decision(*, sent: bool, reason: str) -> None:
+            self._last_notification_trace = {
+                "advertisement": ad.title,
+                "profile": profile.name,
+                "sent": sent,
+                "reason": reason,
+                "message_created": message_created,
+                "response_status": response_status,
+                "steps": list(steps),
+            }
+            self._logger.info("--------------------------------------------------")
+            self._logger.info("Advertisement:")
+            self._logger.info("%s", ad.title)
+            self._logger.info("Notifier:")
+            self._logger.info("Telegram enabled: %s", "YES" if profile.telegram_enabled else "NO")
+            self._logger.info(
+                "Already notified: %s",
+                "YES" if already_notified else "NO",
+            )
+            self._logger.info("Bot configured: %s", "YES" if token else "NO")
+            self._logger.info("Chat configured: %s", "YES" if chat_id else "NO")
+            self._logger.info("Message created: %s", "YES" if message_created else "NO")
+            self._logger.info(
+                "Telegram API response: %s",
+                response_status if response_status is not None else "N/A",
+            )
+            self._logger.info("Pipeline:")
+            for step in steps:
+                prefix = "✓" if step["passed"] else "✗"
+                ignored = " [ignored]" if step["ignored"] else ""
+                detail = f" ({step['detail']})" if step["detail"] else ""
+                self._logger.info("%s %s%s%s", prefix, step["step"], ignored, detail)
+            self._logger.info("FINAL RESULT:")
+            self._logger.info("%s", "SENT" if sent else "REJECTED")
+            if not sent:
+                self._logger.info("Advertisement rejected")
+            self._logger.info("%s", "SENT" if sent else "SKIPPED")
+            self._logger.info("Reason:")
+            self._logger.info("%s", reason)
+            self._logger.info("--------------------------------------------------")
 
         self._logger.info("bot token detected: %s", bool(token))
         self._logger.info("chat id detected: %s", bool(chat_id))
+        self._logger.info(
+            "FLOW notifier=telegram stage=NOTIFY_ENTRY ad='%s' profile='%s' score=%s telegram_enabled=%s",
+            ad.title,
+            profile.name,
+            score.score,
+            profile.telegram_enabled,
+        )
 
         if not token or not chat_id:
+            self._flow(ad, "->")
+            self._flow(ad, "SKIPPED: missing configuration (bot token/chat id)")
             self._set_reason("missing configuration")
+            record_step(
+                "Telegram configured",
+                passed=False,
+                detail="bot token or chat id missing",
+            )
             self._record_notification_history(
                 profile.name,
                 ad.url,
                 status="missing_configuration",
                 detail="telegram bot token or chat id missing",
             )
+            self._logger.info(
+                "FLOW notifier=telegram stage=FAILED ad='%s' reason='missing configuration'",
+                ad.title,
+            )
+            log_decision(sent=False, reason="missing configuration")
             return False
 
         if not profile.telegram_enabled:
+            self._flow(ad, "->")
+            self._flow(ad, "SKIPPED: telegram_enabled = False")
             self._set_reason("telegram disabled")
+            record_step("Telegram enabled", passed=False, detail="disabled in profile")
             self._record_notification_history(
                 profile.name,
                 ad.url,
                 status="telegram_disabled",
                 detail="telegram disabled for profile",
             )
+            self._logger.info(
+                "FLOW notifier=telegram stage=FAILED ad='%s' reason='telegram disabled'",
+                ad.title,
+            )
+            log_decision(sent=False, reason="telegram disabled")
             return False
 
         threshold = profile.effective_minimum_score()
-        if score.score < threshold:
+        self._flow(ad, "->")
+        self._flow(
+            ad,
+            f"CHECK SCORE threshold={threshold} score={score.score} {'OK' if score.score >= threshold else 'NO'}",
+        )
+        if ignore_score:
+            record_step(
+                "Score threshold",
+                passed=True,
+                detail=f"threshold={threshold} score={score.score}",
+                ignored=True,
+            )
+        elif score.score < threshold:
+            self._flow(ad, "->")
+            self._flow(ad, "SKIPPED: below score threshold")
             self._set_reason("below score threshold")
+            record_step(
+                "Score threshold",
+                passed=False,
+                detail=f"threshold={threshold} score={score.score}",
+            )
             self._record_notification_history(
                 profile.name,
                 ad.url,
                 status="below_threshold",
                 detail=f"score={score.score} threshold={threshold}",
             )
+            self._logger.info(
+                "FLOW notifier=telegram stage=FAILED ad='%s' reason='below score threshold'",
+                ad.title,
+            )
+            log_decision(sent=False, reason="below score threshold")
             return False
+        else:
+            record_step(
+                "Score threshold",
+                passed=True,
+                detail=f"threshold={threshold} score={score.score}",
+            )
 
-        if self._was_notified(profile.name, ad.url):
+        self._flow(ad, "->")
+        self._flow(
+            ad,
+            f"CHECK DUPLICATE {'NO' if already_notified else 'OK'}",
+        )
+        if ignore_duplicate_check or ignore_notification_history:
+            record_step(
+                "Duplicate check",
+                passed=True,
+                detail="ignored in test mode",
+                ignored=True,
+            )
+        elif already_notified:
+            self._flow(ad, "->")
+            self._flow(ad, "SKIPPED: notification_history/duplicate")
             self._set_reason("duplicate")
+            record_step("Duplicate check", passed=False, detail="already notified")
             self._record_notification_history(
                 profile.name,
                 ad.url,
                 status="duplicate",
                 detail="already notified",
             )
+            self._logger.info(
+                "FLOW notifier=telegram stage=FAILED ad='%s' reason='already notified'",
+                ad.title,
+            )
+            log_decision(sent=False, reason="already notified")
             return False
+        else:
+            record_step("Duplicate check", passed=True, detail="no previous notification")
 
         cooldown_minutes = max(0, int(profile.notification_cooldown_minutes or 0))
-        if cooldown_minutes > 0 and self._in_cooldown(ad.url, cooldown_minutes):
+        cooldown_active = (
+            cooldown_minutes > 0 and self._in_cooldown(ad.url, cooldown_minutes)
+        )
+        self._flow(ad, "->")
+        self._flow(
+            ad,
+            f"CHECK COOLDOWN minutes={cooldown_minutes} {'NO' if cooldown_active else 'OK'}",
+        )
+        if ignore_cooldown:
+            record_step(
+                "Cooldown",
+                passed=True,
+                detail=f"minutes={cooldown_minutes}",
+                ignored=True,
+            )
+        elif cooldown_active:
+            self._flow(ad, "->")
+            self._flow(ad, "SKIPPED: cooldown")
             self._set_reason("cooldown active")
+            record_step("Cooldown", passed=False, detail=f"minutes={cooldown_minutes}")
             self._record_notification_history(
                 profile.name,
                 ad.url,
                 status="cooldown",
                 detail=f"cooldown={cooldown_minutes}m",
             )
+            self._logger.info(
+                "FLOW notifier=telegram stage=FAILED ad='%s' reason='cooldown active'",
+                ad.title,
+            )
+            log_decision(sent=False, reason="cooldown active")
             return False
+        else:
+            record_step("Cooldown", passed=True, detail=f"minutes={cooldown_minutes}")
 
-        message = self._build_message(ad, profile, score, market_context)
+        self._flow(ad, "->")
+        self._flow(ad, "BUILD MESSAGE OK")
+        self._logger.info(
+            "FLOW notifier=telegram stage=BUILD_MESSAGE ad='%s'",
+            ad.title,
+        )
+        try:
+            message = self._build_message(ad, profile, score, market_context)
+            message_created = True
+            record_step("Message built", passed=True)
+        except Exception as exc:
+            self._flow(ad, "->")
+            self._flow(ad, f"SKIPPED: failed while building telegram message ({exc})")
+            self._set_reason("failed while building telegram message")
+            record_step("Message built", passed=False, detail=str(exc))
+            self._record_notification_history(
+                profile.name,
+                ad.url,
+                status="message_build_error",
+                detail=str(exc),
+            )
+            self._logger.info(
+                "FLOW notifier=telegram stage=FAILED ad='%s' reason='failed while building telegram message'",
+                ad.title,
+            )
+            log_decision(sent=False, reason="failed while building telegram message")
+            return False
         url = self._build_url()
         payload = {
             "chat_id": chat_id,
@@ -364,9 +401,16 @@ class TelegramNotifier:
             "parse_mode": "Markdown",
             "disable_web_page_preview": False,
         }
+        self._logger.info(
+            "FLOW notifier=telegram stage=SEND_TELEGRAM ad='%s'",
+            ad.title,
+        )
+        self._flow(ad, "->")
+        self._flow(ad, "SEND TELEGRAM ...")
 
         try:
             response = await self._transport.post(url, json=payload, timeout=30.0)
+            response_status = response.status_code
             self._logger.info("HTTP status code: %s", response.status_code)
             response.raise_for_status()
             body = response.json()
@@ -382,9 +426,20 @@ class TelegramNotifier:
                 status="sent",
                 detail="ok",
             )
+            self._logger.info(
+                "FLOW notifier=telegram stage=SUCCESS ad='%s'",
+                ad.title,
+            )
+            self._flow(ad, "->")
+            self._flow(ad, "SEND TELEGRAM OK")
+            record_step("Telegram sent", passed=True)
+            log_decision(sent=True, reason="sent")
             return True
         except Exception as exc:
+            self._flow(ad, "->")
+            self._flow(ad, f"SKIPPED: exception during send ({exc})")
             self._set_reason("transport error")
+            record_step("Telegram sent", passed=False, detail=str(exc))
             self._logger.warning(
                 "Telegram send failed url=%s error=%s",
                 self._build_safe_url(url),
@@ -396,6 +451,11 @@ class TelegramNotifier:
                 status="transport_error",
                 detail=str(exc),
             )
+            self._logger.info(
+                "FLOW notifier=telegram stage=FAILED ad='%s' reason='transport error'",
+                ad.title,
+            )
+            log_decision(sent=False, reason="transport error")
             return False
 
     def _was_notified(self, profile_name: str, ad_url: str) -> bool:
@@ -405,6 +465,11 @@ class TelegramNotifier:
                 (profile_name, ad_url),
             ).fetchone()
             if row is not None:
+                self._logger.info(
+                    "NOTIFY FLOW duplicate-check: notified_ads hit profile='%s' ad='%s'",
+                    profile_name,
+                    ad_url,
+                )
                 return True
 
             history_row = connection.execute(
@@ -418,6 +483,12 @@ class TelegramNotifier:
                 """,
                 (profile_name, ad_url),
             ).fetchone()
+        if history_row is not None:
+            self._logger.info(
+                "NOTIFY FLOW duplicate-check: notification_history hit profile='%s' ad='%s'",
+                profile_name,
+                ad_url,
+            )
         return history_row is not None
 
     def _in_cooldown(self, ad_url: str, cooldown_minutes: int) -> bool:
@@ -427,14 +498,28 @@ class TelegramNotifier:
                 (ad_url, ad_url),
             ).fetchone()
         if row is None or row["last_notified_at"] is None:
+            self._logger.info(
+                "NOTIFY FLOW cooldown-check: no last_notified_at for ad='%s'", ad_url
+            )
             return False
         try:
             notified_at = datetime.fromisoformat(str(row["last_notified_at"]))
         except ValueError:
+            self._logger.info(
+                "NOTIFY FLOW cooldown-check: invalid timestamp for ad='%s' value='%s'",
+                ad_url,
+                row["last_notified_at"],
+            )
             return False
         if notified_at.tzinfo is None:
             notified_at = notified_at.replace(tzinfo=UTC)
         elapsed_seconds = (datetime.now(UTC) - notified_at.astimezone(UTC)).total_seconds()
+        self._logger.info(
+            "NOTIFY FLOW cooldown-check: ad='%s' elapsed=%.1fs threshold=%.1fs",
+            ad_url,
+            elapsed_seconds,
+            cooldown_minutes * 60,
+        )
         return elapsed_seconds < (cooldown_minutes * 60)
 
     def _set_last_notified_at(self, ad_url: str) -> None:

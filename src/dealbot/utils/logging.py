@@ -27,7 +27,7 @@ class Logger:
 
         self._logger = logging.getLogger(name)
         self._logger.setLevel(getattr(logging, level.upper(), logging.INFO))
-        self._logger.propagate = False
+        self._logger.propagate = True
 
         if not self._logger.handlers:
             formatter = logging.Formatter(

@@ -1,0 +1,7 @@
+{
+  "category": "motorblokken",
+  "entries": [
+    {"name": "Piaggio blok", "brand": "Piaggio", "level": "Base", "performance": 1, "original": false, "engines": ["Piaggio"], "synonyms": ["piaggio blok", "piaggio motorblok"]},
+    {"name": "Minarelli blok", "brand": "Minarelli", "level": "Base", "performance": 1, "original": false, "engines": ["Minarelli"], "synonyms": ["minarelli blok", "minarelli horizontaal", "minarelli verticaal"]}
+  ]
+}

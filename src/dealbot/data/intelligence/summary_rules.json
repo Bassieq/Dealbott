@@ -1,0 +1,11 @@
+{
+  "max_lines": 4,
+  "max_items_per_line": 4,
+  "templates": {
+    "parts": "Onderdelen: {items}",
+    "maintenance": "Onderhoud: {items}",
+    "problems": "Problemen: {items}",
+    "missing": "Ontbrekende info: {items}",
+    "empty": "Geen extra informatie herkend"
+  }
+}

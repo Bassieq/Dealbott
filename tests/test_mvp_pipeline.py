@@ -20,7 +20,7 @@ class StubEngine(MarktplaatsEngine):
     async def search(self, search: Search) -> list[Ad]:
         return [
             Ad(
-                title="Great phone",
+                title="Piaggio Zip",
                 url="https://example.com/pipeline",
                 price=90.0,
                 description="Excellent condition",
@@ -47,9 +47,9 @@ async def test_full_pipeline_runs_once(
     profile_manager = ProfileManager(database)
     profile_manager.save(
         Profile(
-            name="demo",
+            name="phones",
             enabled=True,
-            search_query="iphone",
+            search_query="zip",
             minimum_deal_score=70,
             polling_interval=1,
         )
@@ -71,7 +71,7 @@ async def test_full_pipeline_runs_once(
         notifier=notifier,
     )
 
-    result = await app.test_once()
+    result = await app.profile_test("phones")
 
-    assert result["ads"] == 1
-    assert result["notified"] >= 0
+    assert result["ads_found"] == 1
+    assert result["ads_would_notify"] == 1

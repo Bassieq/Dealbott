@@ -1,0 +1,12 @@
+{
+  "category": "uitlaten",
+  "entries": [
+    {"name": "Yasuni R", "brand": "Yasuni", "level": "Sport", "performance": 3, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["yasuni r"]},
+    {"name": "Yasuni C16", "brand": "Yasuni", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["yasuni c16", "c16"]},
+    {"name": "Yasuni C20", "brand": "Yasuni", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["yasuni c20", "c20"]},
+    {"name": "Yasuni C21", "brand": "Yasuni", "level": "Race", "performance": 4, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["yasuni c21", "c21"]},
+    {"name": "Stage6 R1400", "brand": "Stage6", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["r1400", "stage6 r1400"]},
+    {"name": "PM Tuning", "brand": "PM Tuning", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["pm tuning", "pm59", "pm"]},
+    {"name": "JollyMoto", "brand": "JollyMoto", "level": "Race", "performance": 5, "original": false, "engines": ["Piaggio", "Minarelli"], "synonyms": ["jollymoto", "jolly moto"]}
+  ]
+}

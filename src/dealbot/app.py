@@ -5,8 +5,10 @@ import asyncio
 import json
 import logging
 import os
+import re
 import resource
 import time
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,11 @@ from .services.scheduler import Scheduler
 from .services.search_manager import SearchManager
 from .services.telegram_notifier import TelegramNotifier
 from .storage.database import DatabaseManager
+from .storage.repositories import (
+    AdvertisementRepository,
+    MetricsRepository,
+    NotificationRepository,
+)
 from .utils.logging import Logger
 
 
@@ -93,6 +100,84 @@ class DealBotApp:
             "errors": 0.0,
         }
 
+    def _discover_and_select_profiles(self) -> list[Profile]:
+        all_profile_files = self.profile_manager.discover_profile_files()
+        raw_loaded_profiles = self.profile_manager.list_all()
+
+        def blocked_reason(profile: Profile) -> str | None:
+            profile_name = profile.name.strip().lower()
+            queries = [value.strip().lower() for value in profile.effective_queries()]
+            if profile_name in {"demo", "mvp"}:
+                return "blocked reserved profile name"
+            if any("iphone" in query for query in queries):
+                return "blocked iphone query"
+            return None
+
+        filtered_file_names = {
+            profile.source
+            for profile in raw_loaded_profiles
+            if blocked_reason(profile) is None and profile.source
+        }
+        profile_files = [
+            file_path
+            for file_path in all_profile_files
+            if str(file_path) in filtered_file_names
+        ]
+        loaded_profiles = [
+            profile for profile in raw_loaded_profiles if blocked_reason(profile) is None
+        ]
+        enabled_profiles = sorted(
+            [profile for profile in loaded_profiles if profile.enabled],
+            key=lambda item: (-int(item.priority), item.name.lower()),
+        )
+
+        selected_profiles: list[Profile] = []
+        for profile in enabled_profiles:
+            selected_profiles.append(profile)
+
+        legacy_profiles = self.profile_manager.list_legacy_database_profiles()
+
+        self.logger.info("========== PROFILE DISCOVERY ==========")
+        self.logger.info("Found JSON profiles:")
+        if profile_files:
+            for file_path in profile_files:
+                self.logger.info("- %s", file_path.name)
+        else:
+            self.logger.info("- (none)")
+
+        self.logger.info("Loaded profiles:")
+        if loaded_profiles:
+            for profile in loaded_profiles:
+                self.logger.info(
+                    "- %s | source=%s | enabled=%s | priority=%s | queries=%s",
+                    profile.name,
+                    profile.source,
+                    profile.enabled,
+                    profile.priority,
+                    len(profile.effective_queries()),
+                )
+        else:
+            self.logger.info("- (none)")
+
+        self.logger.info("Enabled profiles:")
+        if enabled_profiles:
+            for profile in enabled_profiles:
+                self.logger.info("- %s", profile.name)
+        else:
+            self.logger.info("- (none)")
+
+        self.logger.info("Profiles selected for execution:")
+        if selected_profiles:
+            for profile in selected_profiles:
+                self.logger.info("- %s", profile.name)
+        else:
+            self.logger.info("- (none)")
+
+        self.logger.info("Legacy DB profiles (diagnostic only):")
+        self.logger.info("- count=%s", len(legacy_profiles))
+        self.logger.info("=======================================")
+        return selected_profiles
+
     def initialize(self) -> None:
         if self.initialized:
             return
@@ -103,7 +188,7 @@ class DealBotApp:
         self.market_analyzer._database_manager = self.database
         self.market_intelligence._database_manager = self.database
         self.notifier._database_manager = self.database
-        self._profiles_loaded = self.profile_manager.list_active()
+        self._profiles_loaded = self._discover_and_select_profiles()
         self._load_metrics()
         self._started_monotonic = time.monotonic()
         self.logger.info("DealBot initialized")
@@ -122,7 +207,7 @@ class DealBotApp:
 
     async def test_once(self) -> dict[str, Any]:
         self.initialize()
-        profiles = self.profile_manager.list_active()
+        profiles = self._profiles_loaded or self._discover_and_select_profiles()
         if not profiles:
             return {"status": "ok", "profiles": 0}
         return await self._run_profile_job(profiles[0])
@@ -132,36 +217,12 @@ class DealBotApp:
         profile = self.profile_manager.get(profile_name)
         if profile is None:
             raise LookupError(f"Profile '{profile_name}' not found")
-
-        search = Search(
-            query=profile.effective_query(),
-            location=(
-                profile.location
-                or (profile.allowed_locations[0] if profile.allowed_locations else None)
-            ),
-            postal_code=profile.postal_code,
-            radius_km=profile.radius_km,
-            category=profile.category,
-            condition=profile.condition,
-            max_results=50,
+        result = await self._run_profile_job(
+            profile,
+            max_results=10,
+            test_mode=True,
         )
-        started = time.monotonic()
-        ads = await self.engine.search(search)
-        sync = await self.search_manager.synchronize_profile_ads(profile.name, ads)
-        filtered_ads = self._apply_profile_filters(profile, ads)
-        threshold = profile.effective_minimum_score()
-        notify_candidates = 0
-        for ad in filtered_ads:
-            context = {
-                "similar_prices": [ad.price] if ad.price is not None else [],
-                "age_days": 1,
-                "image_count": 1 if ad.image else 0,
-                "seller_reputation": 4.0,
-            }
-            score = self.deal_scorer.score_ad(ad, context)
-            if profile.telegram_enabled and score.score >= threshold:
-                notify_candidates += 1
-
+        ads_after_filters = int(result["ads"]) - int(result["filtered"])
         with self.database.get_connection() as connection:
             connection.execute(
                 """
@@ -175,9 +236,9 @@ class DealBotApp:
                 """,
                 (
                     profile.name,
-                    len(ads),
-                    len(filtered_ads),
-                    notify_candidates,
+                    int(result["ads"]),
+                    ads_after_filters,
+                    int(result["notified"]),
                     datetime.now(UTC).replace(microsecond=0).isoformat(),
                 ),
             )
@@ -185,13 +246,14 @@ class DealBotApp:
 
         return {
             "profile": profile.name,
-            "search_duration_seconds": round(time.monotonic() - started, 3),
-            "ads_found": len(ads),
-            "new_ads": len(sync.new_ads),
-            "duplicates": sync.duplicates,
-            "ads_after_filters": len(filtered_ads),
-            "filtered": max(0, len(ads) - len(filtered_ads)),
-            "ads_would_notify": notify_candidates,
+            "search_duration_seconds": float(result["duration_seconds"]),
+            "queries_executed": int(result["queries"]),
+            "ads_found": int(result["ads"]),
+            "new_ads": int(result["new_ads"]),
+            "duplicates": int(result["duplicates"]),
+            "ads_after_filters": ads_after_filters,
+            "filtered": int(result["filtered"]),
+            "ads_would_notify": int(result["notified"]),
         }
 
     async def doctor(self) -> dict[str, Any]:
@@ -482,6 +544,47 @@ class DealBotApp:
     def metrics_json(self) -> str:
         return json.dumps(self.metrics_payload(), indent=2)
 
+    def reset_ads(self) -> dict[str, int]:
+        self.initialize()
+        advertisement_repository = AdvertisementRepository(self.database)
+        return {
+            "profile_advertisements_deleted": advertisement_repository.clear_profile_advertisements(),
+            "advertisements_deleted": advertisement_repository.delete_all(),
+            "search_last_seen_reset": advertisement_repository.reset_search_last_seen(),
+        }
+
+    def reset_notifications(self) -> dict[str, int]:
+        self.initialize()
+        notification_repository = NotificationRepository(self.database)
+        advertisement_repository = AdvertisementRepository(self.database)
+        return {
+            "notification_history_deleted": notification_repository.clear_history(),
+            "notified_ads_deleted": notification_repository.clear_notified_ads(),
+            "advertisement_cooldown_reset": advertisement_repository.reset_last_notified_at(),
+        }
+
+    def reset_metrics(self) -> dict[str, int]:
+        self.initialize()
+        metrics_repository = MetricsRepository(self.database)
+        self._metrics = {
+            "ads_found": 0.0,
+            "ads_notified": 0.0,
+            "errors": 0.0,
+        }
+        return {
+            "runtime_metrics_deleted": metrics_repository.clear_runtime_metrics(),
+            "advertisement_events_deleted": metrics_repository.clear_advertisement_events(),
+            "http_request_log_deleted": metrics_repository.clear_http_request_log(),
+            "profile_test_runs_deleted": metrics_repository.clear_profile_test_runs(),
+        }
+
+    def reset_all(self) -> dict[str, dict[str, int]]:
+        return {
+            "ads": self.reset_ads(),
+            "notifications": self.reset_notifications(),
+            "metrics": self.reset_metrics(),
+        }
+
     async def _start_runtime(self) -> None:
         self._shutdown_event.clear()
         if self._read_metric("running_since_ts") is None:
@@ -494,7 +597,7 @@ class DealBotApp:
         )
         self.logger.info("✓ Scheduler started")
         if not self._profiles_loaded:
-            self._profiles_loaded = self.profile_manager.list_active()
+            self._profiles_loaded = self._discover_and_select_profiles()
         await self.scheduler.start(profiles=self._profiles_loaded)
         self.logger.info("Monitoring...")
         try:
@@ -504,42 +607,94 @@ class DealBotApp:
         finally:
             await self.stop()
 
-    async def _run_profile_job(self, profile: Profile) -> dict[str, Any]:
-        self.logger.info("Executing profile %s", profile.name)
+    async def _run_profile_job(
+        self,
+        profile: Profile,
+        *,
+        max_results: int = 50,
+        test_mode: bool = False,
+    ) -> dict[str, Any]:
+        queries = profile.effective_queries()
+        self.logger.info("========== PROFILE RUN ==========")
+        self.logger.info("Profile: %s", profile.name)
+        self.logger.info("Source: %s", profile.source)
+        self.logger.info("Queries: %s", len(queries))
+        if queries:
+            self.logger.info("Query list: %s", queries)
+        self.logger.info("Include keywords: %s", profile.include_keywords)
+        self.logger.info("Exclude keywords: %s", profile.exclude_keywords)
+        self.logger.info("=======================================")
+        self.logger.info(
+            "Running profile: name=%s source=%s enabled=%s queries=%s category=%s",
+            profile.name,
+            profile.source,
+            profile.enabled,
+            len(queries),
+            profile.category,
+        )
         try:
-            search = Search(
-                query=profile.effective_query(),
-                location=(
-                    profile.location
-                    or (
-                        profile.allowed_locations[0]
-                        if profile.allowed_locations
-                        else None
-                    )
-                ),
-                postal_code=profile.postal_code,
-                radius_km=profile.radius_km,
-                category=profile.category,
-                condition=profile.condition,
-                max_results=10,
-            )
-            search_record = await self.search_manager.add_search(search)
             started = time.monotonic()
-            self.logger.info("Search started for profile %s", profile.name)
-            ads = await self.engine.search(search)
+            pipeline = await self._execute_profile_queries(profile, max_results=max_results)
+            ads: list[Any] = pipeline["merged_ads"]
+            query_stats: list[dict[str, Any]] = pipeline["query_stats"]
+            group_stats: dict[str, dict[str, int]] = pipeline["group_stats"]
+            found_by_identity: dict[str, list[str]] = pipeline["found_by_identity"]
+            total_duplicates_removed = int(pipeline["duplicates_removed"])
+            if test_mode:
+                self.logger.info(
+                    "Test mode active: max_results=%s duplicate/cooldown/score/history checks are bypassed",
+                    max_results,
+                )
+            self.logger.info(
+                "FLOW profile=%s stage=SEARCH result=ok ads=%s duplicates_removed=%s",
+                profile.name,
+                len(ads),
+                total_duplicates_removed,
+            )
+
             sync = await self.search_manager.synchronize_profile_ads(profile.name, ads)
-            self.logger.info("Discovered %s ads for %s", len(ads), profile.name)
+            self.logger.info(
+                "Pipeline stage=classification profile=%s total=%s new=%s duplicates=%s edited=%s removed=%s",
+                profile.name,
+                sync.total_ads,
+                len(sync.new_ads),
+                sync.duplicates,
+                sync.edited,
+                sync.removed,
+            )
+            self.logger.info(
+                "FLOW profile=%s stage=NEW_AD result=ok new_ads=%s",
+                profile.name,
+                len(sync.new_ads),
+            )
             self._increment_metric("ads_found", len(ads))
-            filtered_ads = self._apply_profile_filters(profile, ads)
+            filtered_ads, filter_stats = self._apply_profile_filters(
+                profile,
+                ads,
+                found_by_identity=found_by_identity,
+                return_stats=True,
+                log_decisions=True,
+            )
+            self.logger.info(
+                "FLOW profile=%s stage=FILTER result=ok ads_after_filter=%s",
+                profile.name,
+                len(filtered_ads),
+            )
+            filtered_identities = {self._ad_identity(ad) for ad in filtered_ads}
             stats = await self.market_analyzer.analyze_query(
-                profile.effective_query(), filtered_ads
+                profile.name, filtered_ads
             )
             _, fair_values = self.market_intelligence.analyze_profile(
                 profile, filtered_ads
             )
             notified = 0
+            notified_identities: set[str] = set()
+            notification_stats: dict[str, int] = defaultdict(int)
+            telegram_attempted = 0
             threshold = profile.effective_minimum_score()
             for ad in filtered_ads:
+                identity = self._ad_identity(ad)
+                source_queries = found_by_identity.get(identity, [])
                 fair_value = fair_values.get(ad.url)
                 fair_value_payload: dict[str, object] = {}
                 percentage_below_market = "N/A"
@@ -586,11 +741,36 @@ class DealBotApp:
                 }
                 score = self.deal_scorer.score_ad(ad, context)
                 self.deal_scorer.persist_score(score)
+                self._log_pipeline_step(
+                    ad=ad,
+                    step="Intelligence",
+                    passed=True,
+                    reason="Deal score calculated",
+                )
                 self.logger.info(
-                    "Scored ad '%s': score=%s, threshold=%s",
+                    "Pipeline stage=scoring ad='%s' score=%s threshold=%s found_by=%s",
                     ad.title,
                     score.score,
                     threshold,
+                    source_queries,
+                )
+                self.logger.info(
+                    "FLOW profile=%s stage=READY_TO_SEND ad='%s' score=%s threshold=%s telegram_enabled=%s",
+                    profile.name,
+                    ad.title,
+                    score.score,
+                    threshold,
+                    profile.telegram_enabled,
+                )
+                self.logger.info(
+                    "NOTIFY FLOW ad='%s' AD PASSED FILTERS",
+                    ad.title,
+                )
+                self._log_pipeline_step(
+                    ad=ad,
+                    step="Ready for notification",
+                    passed=True,
+                    reason="Passed all filters",
                 )
                 market_context = {
                     "location": (
@@ -603,35 +783,118 @@ class DealBotApp:
                     ),
                     "percentage_below_market": context["percentage_below_market"],
                     "first_image": "",
+                    "found_by_queries": source_queries,
                 }
                 self.logger.info("Calling notifier.notify() for ad '%s'", ad.title)
+                telegram_attempted += 1
                 result = await self.notifier.notify(
-                    ad, profile, score, market_context=market_context
+                    ad,
+                    profile,
+                    score,
+                    market_context=market_context,
+                    ignore_score=test_mode,
+                    ignore_duplicate_check=test_mode,
+                    ignore_cooldown=test_mode,
+                    ignore_notification_history=test_mode,
                 )
-                self.logger.info("Notifier returned: %s for ad '%s'", result, ad.title)
+                reason = (
+                    self.notifier.last_notification_reason
+                    if hasattr(self.notifier, "last_notification_reason")
+                    else ("sent" if result else "transport error")
+                )
+                ad_status = "SENT" if result else "SKIPPED"
+                notification_stats[reason] += 1
+                self.logger.info(
+                    "FLOW profile=%s stage=%s ad='%s' reason='%s'",
+                    profile.name,
+                    "SUCCESS" if result else "FAILED",
+                    ad.title,
+                    reason,
+                )
+                self.logger.info(
+                    "Ad: %s | Status: %s | Reason: %s",
+                    ad.title,
+                    ad_status,
+                    reason,
+                )
+                self._log_pipeline_step(
+                    ad=ad,
+                    step="Finished",
+                    passed=result,
+                    reason=(
+                        "Advertisement notification sent"
+                        if result
+                        else self._central_decision_reason(reason)
+                    ),
+                )
                 if result:
                     notified += 1
+                    notified_identities.add(identity)
                     self._increment_metric("ads_notified", 1)
-                    if search_record.id is not None:
-                        await self.search_manager.mark_last_seen_ad(
-                            search_record.id, ad.url
-                        )
+
+            for query_stat in query_stats:
+                query_ad_ids: set[str] = query_stat.pop("_ad_identities", set())
+                query_stat["ads_after_filters"] = len(
+                    query_ad_ids.intersection(filtered_identities)
+                )
+                query_stat["final_notifications"] = len(
+                    query_ad_ids.intersection(notified_identities)
+                )
+
+            await self.search_manager.record_profile_query_stats(
+                profile_name=profile.name,
+                query_stats=query_stats,
+            )
+
             duration = time.monotonic() - started
+            self._log_profile_report(
+                profile=profile,
+                queries=queries,
+                query_stats=query_stats,
+                group_stats=group_stats,
+                total_downloaded=sum(int(item.get("ads_found", 0) or 0) for item in query_stats),
+                unique_ads=len(ads),
+                duplicates_removed=total_duplicates_removed,
+                filter_stats=filter_stats,
+                passed_filters=len(filtered_ads),
+                telegram_attempted=telegram_attempted,
+                telegram_sent=notified,
+                notification_stats=notification_stats,
+                duration=duration,
+            )
             self.logger.info(
-                "Search finished profile=%s found=%s new=%s duplicates=%s filtered=%s notifications=%s duration=%.3fs",
+                "Profile summary: name=%s queries=%s found=%s parsed=%s after_filters=%s duplicates_removed=%s unique_ads=%s new_ads=%s telegram_sent=%s duration=%.3fs rejected=%s",
                 profile.name,
-                sync.total_ads,
+                len(queries),
+                int(sum(item.get("ads_found", 0) for item in query_stats)),
+                int(sum(item.get("ads_after_parser", 0) for item in query_stats)),
+                len(filtered_ads),
+                total_duplicates_removed,
+                len(ads),
                 len(sync.new_ads),
-                sync.duplicates,
-                max(0, len(ads) - len(filtered_ads)),
                 notified,
                 duration,
+                filter_stats.get("rejected_by_reason", {}),
             )
+            self.logger.info("Query results:")
+            for query_stat in query_stats:
+                self.logger.info("%s -> %s", query_stat["query"], query_stat["ads_found"])
+
+            best_query = max(query_stats, key=lambda item: item["ads_found"], default=None)
+            if best_query is not None:
+                self.logger.info(
+                    "Profile query stats: profile=%s best_query='%s' ads_found=%s",
+                    profile.name,
+                    best_query["query"],
+                    best_query["ads_found"],
+                )
+
             return {
                 "profile": profile.name,
+                "queries": len(queries),
                 "ads": len(ads),
                 "new_ads": len(sync.new_ads),
-                "duplicates": sync.duplicates,
+                "duplicates": total_duplicates_removed,
                 "filtered": max(0, len(ads) - len(filtered_ads)),
                 "notified": notified,
                 "duration_seconds": round(duration, 3),
@@ -646,6 +909,342 @@ class DealBotApp:
                 "status": "error",
                 "error": str(exc),
             }
+
+    def _log_profile_report(
+        self,
+        *,
+        profile: Profile,
+        queries: list[str],
+        query_stats: list[dict[str, Any]],
+        group_stats: dict[str, dict[str, int]],
+        total_downloaded: int,
+        unique_ads: int,
+        duplicates_removed: int,
+        filter_stats: dict[str, Any],
+        passed_filters: int,
+        telegram_attempted: int,
+        telegram_sent: int,
+        notification_stats: dict[str, int],
+        duration: float,
+    ) -> None:
+        rejected_by_reason = dict(filter_stats.get("rejected_by_reason", {}))
+        rejected_required = sum(
+            int(rejected_by_reason.get(key, 0))
+            for key in (
+                "include filter",
+                "exact phrase",
+                "required keywords",
+                "required parts",
+                "required models",
+                "required brands",
+            )
+        )
+        rejected_optional = int(rejected_by_reason.get("optional keywords", 0))
+        rejected_excluded = int(rejected_by_reason.get("excluded keywords", 0))
+        rejected_category = int(rejected_by_reason.get("category", 0))
+        rejected_price = int(rejected_by_reason.get("price", 0))
+        rejected_score = int(notification_stats.get("below score threshold", 0))
+        rejected_already_notified = int(notification_stats.get("duplicate", 0))
+        telegram_disabled = int(notification_stats.get("telegram disabled", 0))
+        missing_configuration = int(notification_stats.get("missing configuration", 0))
+        cooldown = int(notification_stats.get("cooldown active", 0))
+        transport_errors = int(notification_stats.get("transport error", 0))
+        telegram_failed = max(0, telegram_attempted - telegram_sent)
+
+        self.logger.info("====================================")
+        self.logger.info("PROFILE")
+        self.logger.info("%s", profile.name)
+        self.logger.info("Queries: %s", len(queries))
+        if group_stats:
+            self.logger.info("GROUP RESULTS")
+            for group_name, stats in sorted(group_stats.items()):
+                self.logger.info("%s", group_name.upper())
+                self.logger.info("Queries: %s", int(stats.get("queries", 0)))
+                self.logger.info("Ads found: %s", int(stats.get("ads_found", 0)))
+                self.logger.info(
+                    "Unique ads: %s", int(stats.get("unique_ads", 0))
+                )
+                self.logger.info(
+                    "Duplicates removed: %s",
+                    int(stats.get("duplicates_removed", 0)),
+                )
+        self.logger.info("Results:")
+        for query_stat in query_stats:
+            self.logger.info("%s -> %s", query_stat["query"], query_stat["ads_found"])
+        self.logger.info("Ads downloaded: %s", total_downloaded)
+        self.logger.info("Unique ads: %s", unique_ads)
+        self.logger.info("Duplicates removed: %s", duplicates_removed)
+        self.logger.info("Rejected by required keywords: %s", rejected_required)
+        self.logger.info("Rejected by optional keywords: %s", rejected_optional)
+        self.logger.info("Rejected by excluded keywords: %s", rejected_excluded)
+        self.logger.info("Rejected by category: %s", rejected_category)
+        self.logger.info("Rejected by price: %s", rejected_price)
+        self.logger.info("Rejected by score: %s", rejected_score)
+        self.logger.info("Rejected because already notified: %s", rejected_already_notified)
+        self.logger.info("Rejected by telegram disabled: %s", telegram_disabled)
+        self.logger.info("Rejected by missing configuration: %s", missing_configuration)
+        self.logger.info("Rejected by cooldown: %s", cooldown)
+        self.logger.info("Transport errors: %s", transport_errors)
+        self.logger.info("Passed filters: %s", passed_filters)
+        self.logger.info("Telegram attempted: %s", telegram_attempted)
+        self.logger.info("Telegram success: %s", telegram_sent)
+        self.logger.info("Telegram failed: %s", telegram_failed)
+        self.logger.info("Telegram sent: %s", telegram_sent)
+        self.logger.info("Duration seconds: %.3f", duration)
+        self.logger.info("Profile:")
+        self.logger.info("%s", profile.name)
+        self.logger.info("Downloaded:")
+        self.logger.info("%s", total_downloaded)
+        self.logger.info("Duplicates:")
+        self.logger.info("%s", duplicates_removed)
+        self.logger.info("Required rejected:")
+        self.logger.info("%s", rejected_required)
+        self.logger.info("Excluded rejected:")
+        self.logger.info("%s", rejected_excluded)
+        self.logger.info("Price rejected:")
+        self.logger.info("%s", rejected_price)
+        self.logger.info("Passed filters:")
+        self.logger.info("%s", passed_filters)
+        self.logger.info("Telegram attempted:")
+        self.logger.info("%s", telegram_attempted)
+        self.logger.info("Telegram success:")
+        self.logger.info("%s", telegram_sent)
+        self.logger.info("Telegram failed:")
+        self.logger.info("%s", telegram_failed)
+        self.logger.info("====================================")
+
+    def _central_decision_reason(self, raw_reason: str | None) -> str:
+        normalized = (raw_reason or "").strip().lower()
+        mapping = {
+            "duplicate": "Duplicate",
+            "already notified": "Already notified",
+            "cooldown": "Cooldown",
+            "cooldown active": "Cooldown",
+            "required keywords": "Required keyword",
+            "optional keywords": "Optional keyword",
+            "excluded keywords": "Excluded keyword",
+            "price": "Price",
+            "telegram disabled": "Telegram disabled",
+            "failed while building telegram message": "Message build failed",
+            "transport error": "Telegram API failed",
+            "database failed": "Database failed",
+        }
+        return mapping.get(normalized, "Unknown")
+
+    def _pipeline_step_from_filter_label(self, label: str) -> str:
+        normalized = label.strip().lower()
+        if "excluded" in normalized:
+            return "Excluded keywords"
+        if "optional" in normalized:
+            return "Optional keywords"
+        if "required" in normalized or "exact phrases" in normalized:
+            return "Required keywords"
+        if "price" in normalized:
+            return "Price filter"
+        if "query matched" in normalized:
+            return "Profile match"
+        if "duplicate check" in normalized:
+            return "Duplicate check"
+        return "Profile match"
+
+    def _log_pipeline_step(
+        self,
+        *,
+        ad: Any,
+        step: str,
+        passed: bool,
+        reason: str,
+    ) -> None:
+        self.logger.info("[Advertisement]")
+        self.logger.info("Title:")
+        self.logger.info("%s", getattr(ad, "title", ""))
+        self.logger.info("Step:")
+        self.logger.info("%s", step)
+        self.logger.info("Result:")
+        self.logger.info("%s", "PASS" if passed else "FAIL")
+        self.logger.info("Reason:")
+        self.logger.info("%s", reason)
+        self.logger.info("--------------------------------")
+
+    def _log_filter_decision(
+        self,
+        *,
+        profile: Profile,
+        ad: Any,
+        matched_queries: list[str],
+        checks: list[tuple[str, bool, str | None]],
+        final_result: str,
+        reason: str | None,
+    ) -> None:
+        self.logger.info("--------------------------------------------------")
+        self.logger.info("Advertisement:")
+        self.logger.info("%s", getattr(ad, "title", ""))
+        self.logger.info("Profile:")
+        self.logger.info("%s", profile.name)
+        self.logger.info("Matched query:")
+        self.logger.info("%s", ", ".join(matched_queries) if matched_queries else "N/A")
+        self.logger.info("Decision:")
+        for label, passed, detail in checks:
+            status = "YES" if passed else "NO"
+            if detail:
+                self.logger.info("%s: %s (%s)", label, status, detail)
+            else:
+                self.logger.info("%s: %s", label, status)
+        self.logger.info("FINAL RESULT:")
+        self.logger.info("%s", final_result)
+        if reason:
+            self.logger.info("Reason:")
+            self.logger.info("%s", reason)
+        self.logger.info("--------------------------------------------------")
+
+    async def _execute_profile_queries(
+        self,
+        profile: Profile,
+        *,
+        max_results: int = 10,
+    ) -> dict[str, Any]:
+        query_groups = profile.effective_query_groups()
+        query_plan: list[tuple[str, str]] = []
+        seen_queries: set[str] = set()
+        for group_name, group_queries in query_groups.items():
+            for query in group_queries:
+                marker = " ".join(query.split()).strip().lower()
+                if not marker or marker in seen_queries:
+                    continue
+                seen_queries.add(marker)
+                query_plan.append((query, group_name))
+
+        if not query_plan:
+            return {
+                "queries": [],
+                "query_stats": [],
+                "merged_ads": [],
+                "found_by_identity": {},
+                "duplicates_removed": 0,
+                "group_stats": {},
+            }
+
+        merged_ads_by_identity: dict[str, Any] = {}
+        found_by_identity: dict[str, list[str]] = defaultdict(list)
+        query_stats: list[dict[str, Any]] = []
+        duplicates_removed = 0
+        group_stats: dict[str, dict[str, int | set[str]]] = {}
+        for _, group_name in query_plan:
+            group_stats.setdefault(
+                group_name,
+                {
+                    "queries": 0,
+                    "ads_found": 0,
+                    "duplicates_removed": 0,
+                    "_identities": set(),
+                },
+            )
+
+        for query, group_name in query_plan:
+            group_stats[group_name]["queries"] = int(group_stats[group_name]["queries"]) + 1
+            search = Search(
+                query=query,
+                location=(
+                    profile.location
+                    or (
+                        profile.allowed_locations[0]
+                        if profile.allowed_locations
+                        else None
+                    )
+                ),
+                postal_code=profile.postal_code,
+                radius_km=profile.radius_km,
+                category=profile.category,
+                condition=profile.condition,
+                max_results=max_results,
+            )
+            search_record = await self.search_manager.add_search(search)
+
+            self.logger.info("Running query profile=%s query=%s", profile.name, query)
+            query_started = time.monotonic()
+            ads = await self.engine.search(search)
+            ads_after_parser = len(ads)
+            query_identities: set[str] = set()
+            query_duplicates = 0
+
+            for ad in ads:
+                identity = self._ad_identity(ad)
+                query_identities.add(identity)
+                if identity in merged_ads_by_identity:
+                    query_duplicates += 1
+                    duplicates_removed += 1
+                else:
+                    merged_ads_by_identity[identity] = ad
+                if query not in found_by_identity[identity]:
+                    found_by_identity[identity].append(query)
+
+            group_stats[group_name]["ads_found"] = int(group_stats[group_name]["ads_found"]) + len(ads)
+            group_stats[group_name]["duplicates_removed"] = (
+                int(group_stats[group_name]["duplicates_removed"]) + query_duplicates
+            )
+            identities = group_stats[group_name]["_identities"]
+            if isinstance(identities, set):
+                identities.update(query_identities)
+
+            if search_record.id is not None and ads:
+                await self.search_manager.mark_last_seen_ad(search_record.id, ads[0].url)
+
+            stat = {
+                "query": query,
+                "query_group": group_name,
+                "ads_found": len(ads),
+                "ads_after_parser": ads_after_parser,
+                "duplicates_removed": query_duplicates,
+                "ads_after_merge": len(query_identities),
+                "duration_seconds": round(time.monotonic() - query_started, 3),
+                "_ad_identities": query_identities,
+            }
+            query_stats.append(stat)
+            self.logger.info(
+                "Pipeline stage=search.complete profile=%s query=%s ads_returned=%s",
+                profile.name,
+                query,
+                len(ads),
+            )
+            self.logger.info(
+                "Query stats profile=%s query='%s' found=%s parsed=%s duplicates_removed=%s unique_in_query=%s duration=%.3fs",
+                profile.name,
+                query,
+                stat["ads_found"],
+                stat["ads_after_parser"],
+                stat["duplicates_removed"],
+                stat["ads_after_merge"],
+                stat["duration_seconds"],
+            )
+
+        return {
+            "queries": [query for query, _ in query_plan],
+            "query_stats": query_stats,
+            "merged_ads": list(merged_ads_by_identity.values()),
+            "found_by_identity": dict(found_by_identity),
+            "duplicates_removed": duplicates_removed,
+            "group_stats": {
+                group_name: {
+                    "queries": int(stats.get("queries", 0)),
+                    "ads_found": int(stats.get("ads_found", 0)),
+                    "duplicates_removed": int(stats.get("duplicates_removed", 0)),
+                    "unique_ads": len(stats.get("_identities", set())),
+                }
+                for group_name, stats in group_stats.items()
+            },
+        }
+
+    def _ad_identity(self, ad: Any) -> str:
+        url = (getattr(ad, "url", "") or "").strip()
+        if url:
+            return f"url::{url.lower()}"
+        ad_id = (getattr(ad, "advertisement_id", "") or "").strip()
+        if ad_id:
+            return f"id::{ad_id.lower()}"
+        title = (getattr(ad, "title", "") or "").strip().lower()
+        seller = (getattr(ad, "seller", "") or "").strip().lower()
+        price = getattr(ad, "price", None)
+        return f"fallback::{title}|{seller}|{price}"
 
     async def stop(self) -> None:
         self._shutdown_event.set()
@@ -815,10 +1414,23 @@ class DealBotApp:
         self.logger.info("✓ Marktplaats engine ready")
         self.logger.info("✓ Notification platform ready")
 
-    def _apply_profile_filters(self, profile: Profile, ads: list[Any]) -> list[Any]:
+    def _apply_profile_filters(
+        self,
+        profile: Profile,
+        ads: list[Any],
+        *,
+        found_by_identity: dict[str, list[str]] | None = None,
+        return_stats: bool = False,
+        log_decisions: bool = False,
+    ) -> list[Any] | tuple[list[Any], dict[str, Any]]:
         include_keywords = [keyword.lower() for keyword in profile.include_keywords]
         exclude_keywords = [keyword.lower() for keyword in profile.exclude_keywords]
         exact_phrases = [phrase.lower() for phrase in profile.exact_phrases]
+        required_keywords = [keyword.lower() for keyword in profile.required_keywords]
+        optional_keywords = [keyword.lower() for keyword in profile.optional_keywords]
+        required_parts = [item.lower() for item in profile.required_parts]
+        required_models = [item.lower() for item in profile.required_models]
+        required_brands = [item.lower() for item in profile.required_brands]
         seller_counts: dict[str, int] = {}
         for ad in ads:
             seller = (getattr(ad, "seller", None) or "").strip().lower()
@@ -826,47 +1438,225 @@ class DealBotApp:
                 seller_counts[seller] = seller_counts.get(seller, 0) + 1
 
         filtered: list[Any] = []
+        rejected_by_reason: dict[str, int] = defaultdict(int)
+        rejected_by_decision: dict[str, int] = defaultdict(int)
+
+        def reject(reason: str) -> None:
+            rejected_by_reason[reason] += 1
+
         for ad in ads:
+            identity = self._ad_identity(ad)
+            matched_queries = (found_by_identity or {}).get(identity, [])
             title = (getattr(ad, "title", "") or "").lower()
             description = (getattr(ad, "description", "") or "").lower()
             combined = f"{title} {description}".strip()
+            decision_checks: list[tuple[str, bool, str | None]] = [
+                ("Query matched", True, ", ".join(matched_queries) if matched_queries else None),
+                (
+                    "Duplicate check passed",
+                    True,
+                    "merged across query results",
+                ),
+            ]
+            rejection_reason: str | None = None
+            if log_decisions:
+                self._log_pipeline_step(
+                    ad=ad,
+                    step="Advertisement discovered",
+                    passed=True,
+                    reason="Advertisement entered pipeline",
+                )
+                self._log_pipeline_step(
+                    ad=ad,
+                    step="Duplicate check",
+                    passed=True,
+                    reason="Unique after query merge",
+                )
+                self._log_pipeline_step(
+                    ad=ad,
+                    step="Profile match",
+                    passed=True,
+                    reason=(
+                        ", ".join(matched_queries)
+                        if matched_queries
+                        else "Matched profile filters"
+                    ),
+                )
+
+            def fail(label: str, reason: str, detail: str | None = None) -> None:
+                nonlocal rejection_reason
+                decision_checks.append((label, False, detail))
+                rejection_reason = reason
+                reject(reason)
+                decision = self._central_decision_reason(reason)
+                rejected_by_decision[decision] += 1
+                if log_decisions:
+                    self._log_pipeline_step(
+                        ad=ad,
+                        step=self._pipeline_step_from_filter_label(label),
+                        passed=False,
+                        reason=detail or decision,
+                    )
+                    self._log_pipeline_step(
+                        ad=ad,
+                        step="Finished",
+                        passed=False,
+                        reason=decision,
+                    )
+                    self._log_filter_decision(
+                        profile=profile,
+                        ad=ad,
+                        matched_queries=matched_queries,
+                        checks=decision_checks,
+                        final_result="SKIPPED",
+                        reason=reason,
+                    )
+
+            def pass_check(label: str, detail: str | None = None) -> None:
+                decision_checks.append((label, True, detail))
 
             if include_keywords and not any(
                 keyword in combined for keyword in include_keywords
             ):
+                fail("Required keywords matched", "required keywords", ", ".join(include_keywords))
                 continue
+            if include_keywords:
+                pass_check("Required keywords matched", ", ".join(include_keywords))
             if exclude_keywords and any(
                 keyword in combined for keyword in exclude_keywords
             ):
+                fail("Excluded keywords matched", "excluded keywords", ", ".join(exclude_keywords))
                 continue
+            if exclude_keywords:
+                pass_check("Excluded keywords matched", ", ".join(exclude_keywords))
             if exact_phrases and not all(
                 phrase in combined for phrase in exact_phrases
             ):
+                fail("Exact phrases matched", "required keywords", ", ".join(exact_phrases))
                 continue
+            if exact_phrases:
+                pass_check("Exact phrases matched", ", ".join(exact_phrases))
+            if required_keywords and not all(
+                keyword in combined for keyword in required_keywords
+            ):
+                fail("Required keywords matched", "required keywords", ", ".join(required_keywords))
+                continue
+            if required_keywords:
+                pass_check("Required keywords matched", ", ".join(required_keywords))
+            if optional_keywords and not any(
+                keyword in combined for keyword in optional_keywords
+            ):
+                fail("Optional keywords matched", "optional keywords", ", ".join(optional_keywords))
+                continue
+            if optional_keywords:
+                pass_check("Optional keywords matched", ", ".join(optional_keywords))
+            if required_parts and not all(part in combined for part in required_parts):
+                fail("Required parts matched", "required keywords", ", ".join(required_parts))
+                continue
+            if required_parts:
+                pass_check("Required parts matched", ", ".join(required_parts))
+            if required_models and not all(model in combined for model in required_models):
+                fail("Required models matched", "required keywords", ", ".join(required_models))
+                continue
+            if required_models:
+                pass_check("Required models matched", ", ".join(required_models))
+            if required_brands and not all(brand in combined for brand in required_brands):
+                fail("Required brands matched", "required keywords", ", ".join(required_brands))
+                continue
+            if required_brands:
+                pass_check("Required brands matched", ", ".join(required_brands))
 
-            if profile.category and profile.category.lower() not in combined:
-                continue
+            if profile.category:
+                pass_check("Category matched", profile.category)
+
             if profile.condition and profile.condition.lower() not in combined:
+                fail("Condition matched", "category", profile.condition)
                 continue
+            if profile.condition:
+                pass_check("Condition matched", profile.condition)
 
             price = getattr(ad, "price", None)
             if profile.ignore_without_price and price is None:
+                fail("Price within limits", "price", "price missing")
                 continue
             if (
                 price is not None
                 and profile.price_min is not None
                 and price < profile.price_min
             ):
+                fail(
+                    "Price within limits",
+                    "price",
+                    f"minimum={profile.price_min} actual={price}",
+                )
                 continue
             if (
                 price is not None
                 and profile.price_max is not None
                 and price > profile.price_max
             ):
+                fail(
+                    "Price within limits",
+                    "price",
+                    f"maximum={profile.price_max} actual={price}",
+                )
                 continue
+            if profile.price_min is not None or profile.price_max is not None:
+                pass_check(
+                    "Price within limits",
+                    f"min={profile.price_min or 'N/A'} max={profile.price_max or 'N/A'}",
+                )
 
             if profile.ignore_without_images and not getattr(ad, "image", None):
+                fail("Images present", "other", "image missing")
                 continue
+            if profile.ignore_without_images:
+                pass_check("Images present", "yes")
+
+            if profile.minimum_cc is not None or profile.maximum_cc is not None:
+                cc_values = [
+                    int(value) for value in re.findall(r"\b(\d{2,3})\s*cc\b", combined)
+                ]
+                if not cc_values:
+                    fail("CC matched", "other", "cc missing")
+                    continue
+                if profile.minimum_cc is not None and max(cc_values) < profile.minimum_cc:
+                    fail(
+                        "CC matched",
+                        "other",
+                        f"minimum={profile.minimum_cc} actual={max(cc_values)}",
+                    )
+                    continue
+                if profile.maximum_cc is not None and min(cc_values) > profile.maximum_cc:
+                    fail(
+                        "CC matched",
+                        "other",
+                        f"maximum={profile.maximum_cc} actual={min(cc_values)}",
+                    )
+                    continue
+                pass_check("CC matched", ", ".join(str(value) for value in cc_values))
+
+            if profile.minimum_year is not None or profile.maximum_year is not None:
+                year_values = [
+                    int(value) for value in re.findall(r"\b(19\d{2}|20\d{2})\b", combined)
+                ]
+                if year_values:
+                    newest = max(year_values)
+                    if profile.minimum_year is not None and newest < profile.minimum_year:
+                        fail(
+                            "Year matched",
+                            "other",
+                            f"minimum={profile.minimum_year} actual={newest}",
+                        )
+                        continue
+                    if profile.maximum_year is not None and newest > profile.maximum_year:
+                        fail(
+                            "Year matched",
+                            "other",
+                            f"maximum={profile.maximum_year} actual={newest}",
+                        )
+                        continue
+                    pass_check("Year matched", ", ".join(str(value) for value in year_values))
 
             if profile.ignore_older_than_hours is not None:
                 posting_date = getattr(ad, "posting_date", None)
@@ -880,9 +1670,18 @@ class DealBotApp:
                             datetime.now(UTC) - posted.astimezone(UTC)
                         ).total_seconds()
                         if age_seconds > max_age_seconds:
+                            fail(
+                                "Age within limits",
+                                "other",
+                                f"maximum_hours={profile.ignore_older_than_hours}",
+                            )
                             continue
                     except ValueError:
-                        pass
+                        self.logger.info(
+                            "Pipeline stage=age-parse ad='%s' result=invalid-posting-date",
+                            getattr(ad, "title", ""),
+                        )
+                pass_check("Age within limits", f"maximum_hours={profile.ignore_older_than_hours}")
 
             if profile.ignore_sellers_with_less_than_ads is not None:
                 seller = (getattr(ad, "seller", None) or "").strip().lower()
@@ -890,23 +1689,73 @@ class DealBotApp:
                     seller_counts.get(seller, 0)
                     < profile.ignore_sellers_with_less_than_ads
                 ):
+                    fail(
+                        "Seller activity passed",
+                        "other",
+                        f"minimum_ads={profile.ignore_sellers_with_less_than_ads}",
+                    )
                     continue
+                pass_check(
+                    "Seller activity passed",
+                    f"minimum_ads={profile.ignore_sellers_with_less_than_ads}",
+                )
 
             filtered.append(ad)
+            if log_decisions:
+                self._log_pipeline_step(
+                    ad=ad,
+                    step="Finished",
+                    passed=True,
+                    reason="Passed filter pipeline",
+                )
+            if log_decisions:
+                self._log_filter_decision(
+                    profile=profile,
+                    ad=ad,
+                    matched_queries=matched_queries,
+                    checks=decision_checks,
+                    final_result="NOTIFY",
+                    reason=None,
+                )
 
-        return filtered
+        if not return_stats:
+            return filtered
+
+        stats = {
+            "total_input": len(ads),
+            "total_output": len(filtered),
+            "rejected_total": max(0, len(ads) - len(filtered)),
+            "rejected_by_reason": dict(rejected_by_reason),
+            "rejected_by_decision": dict(rejected_by_decision),
+        }
+        return filtered, stats
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="dealbot")
+    parser.add_argument(
+        "--test-mode",
+        action="store_true",
+        help="Run the notification flow in test mode",
+    )
     subparsers = parser.add_subparsers(dest="command")
 
     subparsers.add_parser("start")
-    subparsers.add_parser("test")
+    test_parser = subparsers.add_parser("test")
+    test_subparsers = test_parser.add_subparsers(dest="test_command")
+    test_profile_parser = test_subparsers.add_parser("profile")
+    test_profile_parser.add_argument("name")
     subparsers.add_parser("doctor")
     subparsers.add_parser("status")
     subparsers.add_parser("logs")
     subparsers.add_parser("metrics")
+
+    reset_parser = subparsers.add_parser("reset")
+    reset_subparsers = reset_parser.add_subparsers(dest="reset_command")
+
+    for reset_target in ["ads", "notifications", "metrics", "all"]:
+        target_parser = reset_subparsers.add_parser(reset_target)
+        target_parser.add_argument("--force", action="store_true")
 
     profile_parser = subparsers.add_parser("profile")
     profile_subparsers = profile_parser.add_subparsers(dest="profile_command")
@@ -918,6 +1767,7 @@ def main(argv: list[str] | None = None) -> None:
         action_parser.add_argument("--disabled", dest="enabled", action="store_false")
         action_parser.set_defaults(enabled=None)
         action_parser.add_argument("--poll-interval", type=int)
+        action_parser.add_argument("--priority", type=int)
         action_parser.add_argument("--include-keyword", action="append", default=[])
         action_parser.add_argument("--exclude-keyword", action="append", default=[])
         action_parser.add_argument("--exact-phrase", action="append", default=[])
@@ -958,8 +1808,26 @@ def main(argv: list[str] | None = None) -> None:
         args.command = "start"
 
     app = DealBotApp()
+
+    def _confirmed(force: bool, target: str) -> bool:
+        if force:
+            return True
+        answer = input(
+            f"This will reset '{target}' data. Type 'yes' to continue: "
+        ).strip()
+        return answer.lower() == "yes"
+
     if args.command == "test":
-        asyncio.run(app.test_once())
+        if getattr(args, "test_command", None) == "profile":
+            result = asyncio.run(app.profile_test(args.name))
+            print(f"Search duration: {result['search_duration_seconds']}s")
+            print(f"Advertisements found: {result['ads_found']}")
+            print(f"New advertisements: {result['new_ads']}")
+            print(f"Duplicates: {result['duplicates']}")
+            print(f"Filtered: {result['filtered']}")
+            print(f"Notifications: {result['ads_would_notify']}")
+        else:
+            asyncio.run(app.test_once())
     elif args.command == "doctor":
         asyncio.run(app.doctor())
     elif args.command == "status":
@@ -968,6 +1836,60 @@ def main(argv: list[str] | None = None) -> None:
         print(app.logs_tail(lines=100))
     elif args.command == "metrics":
         print(app.metrics_json())
+    elif args.command == "reset":
+        if args.reset_command is None:
+            reset_parser.print_help()
+            return
+        if not _confirmed(args.force, args.reset_command):
+            print("Reset cancelled.")
+            return
+        if args.reset_command == "ads":
+            result = app.reset_ads()
+            print(
+                "Reset ads complete: "
+                f"advertisements={result['advertisements_deleted']} "
+                f"profile_links={result['profile_advertisements_deleted']} "
+                f"search_last_seen={result['search_last_seen_reset']}"
+            )
+        elif args.reset_command == "notifications":
+            result = app.reset_notifications()
+            print(
+                "Reset notifications complete: "
+                f"history={result['notification_history_deleted']} "
+                f"notified_ads={result['notified_ads_deleted']} "
+                f"cooldown_reset={result['advertisement_cooldown_reset']}"
+            )
+        elif args.reset_command == "metrics":
+            result = app.reset_metrics()
+            print(
+                "Reset metrics complete: "
+                f"runtime_metrics={result['runtime_metrics_deleted']} "
+                f"advertisement_events={result['advertisement_events_deleted']} "
+                f"http_request_log={result['http_request_log_deleted']} "
+                f"profile_test_runs={result['profile_test_runs_deleted']}"
+            )
+        elif args.reset_command == "all":
+            result = app.reset_all()
+            print("Reset all complete.")
+            print(
+                "- Ads: "
+                f"advertisements={result['ads']['advertisements_deleted']} "
+                f"profile_links={result['ads']['profile_advertisements_deleted']} "
+                f"search_last_seen={result['ads']['search_last_seen_reset']}"
+            )
+            print(
+                "- Notifications: "
+                f"history={result['notifications']['notification_history_deleted']} "
+                f"notified_ads={result['notifications']['notified_ads_deleted']} "
+                f"cooldown_reset={result['notifications']['advertisement_cooldown_reset']}"
+            )
+            print(
+                "- Metrics: "
+                f"runtime_metrics={result['metrics']['runtime_metrics_deleted']} "
+                f"advertisement_events={result['metrics']['advertisement_events_deleted']} "
+                f"http_request_log={result['metrics']['http_request_log_deleted']} "
+                f"profile_test_runs={result['metrics']['profile_test_runs_deleted']}"
+            )
     elif args.command == "profile":
         app.initialize()
         if args.profile_command == "create":
@@ -978,6 +1900,7 @@ def main(argv: list[str] | None = None) -> None:
             profile = Profile(
                 name=args.name,
                 enabled=True if args.enabled is None else args.enabled,
+                priority=args.priority if args.priority is not None else 0,
                 polling_interval=args.poll_interval or 300,
                 include_keywords=include_keywords,
                 exclude_keywords=[
@@ -1014,6 +1937,8 @@ def main(argv: list[str] | None = None) -> None:
                 changes["enabled"] = args.enabled
             if args.poll_interval is not None:
                 changes["polling_interval"] = args.poll_interval
+            if args.priority is not None:
+                changes["priority"] = args.priority
             if args.include_keyword:
                 include_keywords = [
                     item.strip() for item in args.include_keyword if item.strip()
@@ -1074,7 +1999,7 @@ def main(argv: list[str] | None = None) -> None:
             for profile in profiles:
                 status = "enabled" if profile.enabled else "disabled"
                 print(
-                    f"- {profile.name} ({status}) query='{profile.effective_query()}' min_score={profile.effective_minimum_score()}"
+                    f"- {profile.name} ({status}) priority={profile.priority} query='{profile.effective_query()}' min_score={profile.effective_minimum_score()}"
                 )
         elif args.profile_command == "test":
             result = asyncio.run(app.profile_test(args.name))
